@@ -1,0 +1,18 @@
+apiVersion: pipelines.openshift.io/v1alpha1
+kind: GitopsService
+metadata:
+  name: cluster
+  labels:
+    app.kubernetes.io/part-of: minilab-cpu-reduction
+    minilab.tokyo-brunch.com/owner: argocd
+spec:
+  # The gitops operator (>=1.19, GITOPS-7491) enforces these on the default
+  # stack's console-plugin backend + gitops-plugin Deployments in
+  # openshift-gitops (~480m of default requests suppressed on this SNO).
+  consolePlugin:
+    backend:
+      resources:
+        {{- toYaml .Values.consolePlugin.backend.resources | nindent 8 }}
+    gitopsPlugin:
+      resources:
+        {{- toYaml .Values.consolePlugin.gitopsPlugin.resources | nindent 8 }}

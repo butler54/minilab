@@ -1,0 +1,19 @@
+# gitops-config values — resource suppression for the openshift-gitops
+# default stack console plugin (see templates/gitopsservice.yaml).
+consolePlugin:
+  backend:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: 100m
+        memory: 256Mi
+  gitopsPlugin:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: 100m
+        memory: 256Mi

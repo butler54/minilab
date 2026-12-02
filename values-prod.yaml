@@ -127,6 +127,14 @@ clusterGroup:
       # Feature 010 US4: OLMConfig/cluster — disableCopiedCSVs (kills the ~11-18/s
       # no-op CSV copy-status PUT fan; measured 14.2/s -> 0.21/s live).
       path: charts/olm-config
+    gitops-config:
+      name: gitops-config
+      namespace: patterns-operator
+      project: default
+      # EXEC C1: GitopsService/cluster consolePlugin resource suppression —
+      # the gitops operator (GITOPS-7491, GA 1.19) enforces these on the
+      # default stack's console-plugin Deployments (~480m CPU suppressed).
+      path: charts/gitops-config
     openshell-platform:
       name: openshell-platform
       namespace: openshell
