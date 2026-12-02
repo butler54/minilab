@@ -17,9 +17,19 @@ external_datasources=$(echo "$rendered" | yq e 'select(.kind == "PersesDashboard
 [[ "$external_datasources" == *"minilab-stack"* ]] \
   || { echo "external dashboard does not reference stack datasource"; exit 1; }
 
-# UIPlugin must render with Perses enabled.
-echo "$rendered" | yq e 'select(.kind == "UIPlugin") | .spec.monitoring.perses.enabled' - | grep -qx 'true' \
-  || { echo "UIPlugin does not enable Perses"; exit 1; }
+# UIPlugin is gated off by default (usage-only console plugin + Perses; COO
+# garbage-collects both while the plugin is absent). Dashboards and the stack
+# datasource still render, inert until the plugin is re-enabled.
+if echo "$rendered" | yq e 'select(.kind == "UIPlugin") | .metadata.name' - | grep -qx monitoring; then
+  echo "UIPlugin renders despite uiPlugin.enabled=false"; exit 1
+fi
+echo "$rendered" | yq e 'select(.kind == "PersesDatasource" and .metadata.name == "minilab-stack")' - >/dev/null \
+  || { echo "stack PersesDatasource missing"; exit 1; }
+
+# Opting back in renders the UIPlugin with Perses enabled.
+optin=$(helm template observability-config "$chart" -f "$values" --set uiPlugin.enabled=true)
+echo "$optin" | yq e 'select(.kind == "UIPlugin") | .spec.monitoring.perses.enabled' - | grep -qx 'true' \
+  || { echo "UIPlugin does not enable Perses when uiPlugin.enabled=true"; exit 1; }
 
 # Platform-backed dashboards live in COO's project and use its operator-managed
 # authenticated default Thanos datasource rather than a duplicate custom proxy.

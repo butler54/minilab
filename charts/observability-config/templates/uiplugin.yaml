@@ -1,4 +1,4 @@
-{{- if .Values.global.observability.enabled }}
+{{- if and .Values.global.observability.enabled .Values.uiPlugin.enabled }}
 {{- $obs := .Values.global.observability }}
 apiVersion: observability.openshift.io/v1alpha1
 kind: UIPlugin

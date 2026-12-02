@@ -45,6 +45,10 @@ monitoringStack:
 
 uiPlugin:
   name: monitoring
+  # Console plugin (Perses UI) is usage-only on this SNO — off by default.
+  # COO garbage-collects the plugin Deployment + Perses CR when it is absent.
+  # Re-enable: set uiPlugin.enabled=true (e.g. overrides/values-observability.yaml).
+  enabled: false
 
 datasources:
   platform:
