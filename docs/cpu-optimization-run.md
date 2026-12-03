@@ -98,3 +98,62 @@ live `Sandbox/default--hermes` agent container was edited 500m→200m
 the openshell-platform ArgoCD app sync of the new LimitRange, so both the
 hermes pod and the supervisor pod come back at 200m.
 
+Run evidence (2026-12-03, commit `99bdc5c`): apps picked up the change on
+the 600s reconciliation cadence (~10.5 min); post-restart pods —
+`default--hermes` 200m req/200m lim (Guaranteed QoS kept, memory 2Gi
+untouched), supervisor `os-supervisor-bf64fda5-…` 200m req (new LimitRange
+floor), gateway `openshell-0` 200m req. PVC `workspace-default--hermes`
+stayed Bound (same UID, 9d old), `.seeded` intact (no re-seed), Slack
+Socket Mode reconnected 54s after pod start. (Signal adapter remains
+disconnected — never connected in the persistent log; S3 QR-linking still
+pending, not a restart regression. CLI auth needed a fresh device-flow
+login — token had expired between runs.)
+
+## Area 3 — vp-gitops ArgoCD components (customArgoYaml seam)
+
+The VP ArgoCD instance's component deployments (redis 250m, repo 250m,
+server 125m, sso.dex 250m, applicationSet 250m) are sized by the ArgoCD CR
+`.spec`, which is owned by the patterns-operator — NOT ArgoCD-tracked, so
+the Git seam is `main.gitops.customArgoYaml` in values-global.yaml, applied
+by `make operator-deploy` (writes the patterns-operator-config ConfigMap;
+the patterns-operator deep-merges it into the ArgoCD CR `.spec`). CPU-only
+request leaves added (memory and limits untouched — mergo merges per-leaf):
+
+- `redis.resources.requests.cpu: 50m`, `repo`/`server`/`sso.dex`/
+  `applicationSet` `resources.requests.cpu: 100m` each.
+- The feature-010 invariant `extraConfig.timeout.reconciliation: 600s` is
+  kept (drift-asserted by tests/test-argocd-cadence.sh).
+- Verification gate after operator-deploy: `oc get argocd vp-gitops -n
+  vp-gitops -o yaml` showed all five CPU leaves merged and 600s intact;
+  the gitops-operator rolled the component deployments (brief restarts,
+  expected).
+
+## Area 3 — rhbk-operator 300m→100m (Subscription config seam)
+
+The rhbk Subscription is rendered from Git by the clustergroup chart
+(`clusterGroup.subscriptions.rhbk` in values-prod.yaml; ArgoCD tracking-id
+`minilab-prod`), and the chart templates `spec.config`. OLM Subscription
+`config.resources` REPLACES the operator Deployment's entire
+ResourceRequirements (full-replacement, not a merge), so the CSV's memory
+and limits are replicated: requests `{cpu: 100m, memory: 450Mi}`, limits
+`{cpu: 700m, memory: 450Mi}` (CSV rhbk-operator.v26.6.9-opr.1 install
+deployments verified live: req 300m/450Mi, lim 700m/450Mi). Applied via
+Git → minilab-prod sync → OLM rolled the operator pod to 100m.
+
+## Area 3 — skipped items (owner decisions / no clean seam)
+
+- **agent-sandbox operator** (config seam exists but skipped): the
+  SubscriptionConfig `config` applies to EVERY deployment the CSV owns —
+  for agent-sandbox that would over-apply resources onto pods sized
+  deliberately at 5m/50m, and would change QoS. Optional +150m upside if a
+  per-deployment seam ever appears.
+- **COO (255m)**: no clean seam — the COO SubscriptionConfig would
+  over-apply and RAISE the 5m/50m monitoring pods; dead end recorded.
+- **perses-operator**: idle (~5m) but not removable via a values seam;
+  left running.
+
+Expected landing after all three areas: node CPU requests 6786m (90%) →
+~5011m (66.8%) — openshell trio −900m, vp-gitops components −675m, rhbk
+−200m.
+
+

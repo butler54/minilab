@@ -66,3 +66,28 @@ main:
     customArgoYaml: |
       extraConfig:
         timeout.reconciliation: 600s
+      # Feature 010 Area 3: VP ArgoCD component CPU requests (deep-merged into
+      # ArgoCD CR .spec by the patterns-operator; mergo merges per-leaf so the
+      # CPU overrides below leave memory and limits at the CR defaults).
+      # Note dex lives under sso.dex, not a top-level dex key.
+      redis:
+        resources:
+          requests:
+            cpu: 50m
+      repo:
+        resources:
+          requests:
+            cpu: 100m
+      server:
+        resources:
+          requests:
+            cpu: 100m
+      sso:
+        dex:
+          resources:
+            requests:
+              cpu: 100m
+      applicationSet:
+        resources:
+          requests:
+            cpu: 100m

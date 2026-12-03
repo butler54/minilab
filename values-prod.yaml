@@ -77,6 +77,19 @@ clusterGroup:
       namespace: keycloak-system
       channel: stable-v26.6
       installPlanApproval: Automatic
+      # Feature 010 Area 3: Subscription spec.config.resources REPLACES the
+      # operator Deployment's entire ResourceRequirements (full-replacement,
+      # not a merge) — replicate the CSV's memory/limits while cutting the CPU
+      # request. CSV rhbk-operator.v26.6.9-opr.1 install deployments:
+      # req 300m/450Mi, lim 700m/450Mi (verified live 2026-12-03).
+      config:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 450Mi
+          limits:
+            cpu: 700m
+            memory: 450Mi
     agent-sandbox:
       # Red Hat build of Agent Sandbox (downstream replacement for the upstream
       # kubernetes-sigs/agent-sandbox helm chart — see docs/openshell-fence-delete-investigation.md).
