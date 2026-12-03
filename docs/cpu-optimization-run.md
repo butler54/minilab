@@ -167,4 +167,51 @@ rhbk Subscription's pre-existing `ResolutionFailed`/`AtLatestKnown`
 condition (since 2026-11-14, OLM catalog re-resolution quirk; present
 before this run — installed CSV is unaffected).
 
+## Outcome — final measurement (2026-12-03, run closed)
+
+| Metric | Run start | Run end |
+| --- | --- | --- |
+| Node CPU requests | 7216m (97%) | **5011m (66%)** — exact −1775m landing |
+| Node memory requests | ~83% (CPU-only run) | 24162Mi (83%) — flat by design |
+| Node CPU usage | — | 2850–3164m (38–42%), under the <70% target |
+
+Stuck rollouts cleared (A1); 6 terminal-pod debris removed (A2); COO
+admission webhook 2→1. Per area:
+
+- **A1 — GitOps cuts** (−470m, 97%→91%): GitopsService console-plugin
+  suppression `beb33ed`; COO UIPlugin + Perses off `9fad333`.
+- **A2 — recorded imperatives** (−50m + debris): terminal-pod repair script +
+  COO webhook scale evidence `36f0687`.
+- **A3 — request cuts** (−1775m): openshell trio 500m→200m `99bdc5c`;
+  vp-gitops components + rhbk-operator `7e2ab61`; measured landing `229b82a`.
+
+Stability (final check): **0 restarts** since roll on every cut pod —
+openshell-0 / default--hermes / os-supervisor (200m), vp-gitops redis (50m),
+dex / repo-server / server / applicationset (100m), rhbk-operator
+(100m/450Mi). Usage fits the new requests with huge margin (worst offenders
+redis 3m/50m and hermes 11m/200m, all ≤6% of request). hermes Running, Slack
+Socket Mode connected 01:02:39Z (54s post-start) with no disconnects since;
+Signal still unlinked (pre-existing, S3 pending). No CrashLoopBackOff
+cluster-wide. ArgoCD: 20/20 apps Synced, all Healthy except the pre-existing
+minilab-prod Degraded (rhbk Subscription ResolutionFailed/AtLatestKnown since
+2026-11-14 — unchanged; installed CSV v26.6.9-opr.1 serving). gitops-config
+Synced/Healthy, GitopsService 10m/64Mi values enforced on both
+openshift-gitops deployments (no operator revert). `make test-static`: all
+pass. Cosmetic leftover: one Succeeded gitops-plugin pod (250m request,
+terminal since the Dec-2 roll) — not counted in node allocation.
+
+Watch item: vp-gitops application-controller (untouched by this run, 250m
+request) bursts to ~1.1–1.3 cores in reconciliation windows and drives node
+usage; Burstable and pre-existing, no limit was cut.
+
+Follow-ups (carried forward): agent-sandbox Subscription config +150m
+optional (over-application risk); COO 255m no clean seam; COO webhook scale
+reverts to 2 on any COO CSV upgrade; rhbk Subscription `config.resources` is
+full-replacement — re-verify memory/limit values on any CSV bump; C2/C4
+plugin blockers (patterns-operator re-adds the plugin Deployment; CNO renders
+networking-console unconditionally).
+
+Loop accounting: A1 1/3, A2 1/3, A3 1/3 — every area closed on its first
+MEASURE loop, well under the 3-loop budget.
+
 
