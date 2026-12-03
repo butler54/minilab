@@ -66,3 +66,35 @@ warnings. Saves 1 × 50m webhook replica.
 it persists through steady-state reconciliation — but any COO CSV upgrade
 (channel `stable`, `installPlanApproval: Automatic` per feature 014) reinstalls
 the bundle and restores `replicas=2`; the 50m comes back on upgrade.
+
+## Area 3 — openshell trio 500m→200m (gateway, hermes sandbox, supervisor)
+
+Baseline 6786m (90% of the 8-CPU SNO node). The openshell namespace carried
+three 500m-request pods: the gateway STS (LimitRange-injected because chart
+0.1.9's gateway template renders `resources: {}`), the hermes agent sandbox
+pod, and its supervisor sidecar pod. All three idle near-zero CPU (hermes
+~200MB RSS at idle; measured feature 010).
+
+Mechanisms (GitOps-first):
+
+- `overrides/values-openshell-gateway.yaml`: top-level
+  `resources.requests.cpu: 200m` — chart 0.1.9 `_gateway-workload.tpl`
+  renders `.Values.resources` into the gateway STS container, displacing the
+  LimitRange-injected 500m request. Memory and limits untouched (LimitRange
+  defaults still apply).
+- `charts/openshell-platform/templates/capacity.yaml`: LimitRange
+  `openshell-defaults` `defaultRequest.cpu` 500m → 200m (memory 1Gi
+  unchanged). Floors future sandbox + supervisor pods at 200m.
+- `deploy/openshell/hermes/deploy-hermes.sh`: `HERMES_CPU` default 500m →
+  200m (the create-flag sets request AND limit, so the hermes agent stays
+  Guaranteed QoS at 200m).
+
+Imperative tail (no GitOps path — the Sandbox CR is runtime-created by the
+openshell gateway, not rendered from Git; recorded per Principle II): the
+live `Sandbox/default--hermes` agent container was edited 500m→200m
+(request+limit cpu, memory untouched) and the sandbox restarted with
+`openshell sandbox stop/start -g minilab` (state-preserving: PVC kept,
+~15s Slack disconnect, owner-approved). Sequenced AFTER the commit+push and
+the openshell-platform ArgoCD app sync of the new LimitRange, so both the
+hermes pod and the supervisor pod come back at 200m.
+

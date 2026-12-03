@@ -28,7 +28,9 @@ spec:
   limits:
   - type: Container
     defaultRequest:
-      cpu: 500m
+      # Feature 010 Area 3: 500m -> 200m. Sandboxes (hermes) idle near-zero
+      # CPU at ~200MB RSS; 500m floors pushed the SNO node to ~90% requested.
+      cpu: 200m
       memory: 1Gi
     default:
       cpu: "2"

@@ -40,10 +40,10 @@ validate-openshell: ## Renders and validates the OpenShell platform charts and t
 validate-openshell-live: check-openshell-cli ## Live-cluster auth smoke test (Keycloak OIDC + gateway); requires oc + DNS access
 	@tests/test-openshell-auth-smoke.sh
 
-# Capacity note: demo sandboxes floor at ~1000m node CPU (namespace LimitRange
-# defaults; supervisor + workload pods). With hermes live the sno node sits at
-# ~97% CPU requested (docs/hermes-agent.md row 6), so creates fail with
-# FailedScheduling until hermes is scaled down:
+# Capacity note: demo sandboxes floor at ~400m node CPU (namespace LimitRange
+# defaults; supervisor + workload pods). With hermes live the sno node sits
+# well below its request ceiling, but ~1000m free is still a sane preflight
+# before demo sandbox creates:
 #   openshell sandbox stop -g minilab hermes
 .PHONY: validate-openshell-demo
 validate-openshell-demo: ## Scripted V-DEMO smoke (opencode-in-sandbox vs matilda); skips when cluster unreachable; needs ~1000m free CPU (hermes occupies it — see comment above)

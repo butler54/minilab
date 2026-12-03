@@ -6,6 +6,15 @@
 
 replicaCount: 1
 
+# Gateway STS container resources (chart 0.1.9 _gateway-workload.tpl renders
+# top-level `resources` into the gateway container). Feature 010 Area 3: the
+# chart default is `resources: {}` so the namespace LimitRange injected a 500m
+# request the idle gateway never uses; set the request explicitly (memory and
+# limits stay to the LimitRange defaults).
+resources:
+  requests:
+    cpu: 200m
+
 # 0.1.x: per-component image maps; empty digest/tag falls back to chart
 # appVersion, keep explicit tags == chartVersion (drift-asserted by tests).
 gateway:
