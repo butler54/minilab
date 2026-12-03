@@ -156,4 +156,15 @@ Expected landing after all three areas: node CPU requests 6786m (90%) →
 ~5011m (66.8%) — openshell trio −900m, vp-gitops components −675m, rhbk
 −200m.
 
+**Measured landing (2026-12-03, after `7e2ab61`)**: node sno CPU requests
+**5011m (66%)** — exactly on target (6786m − 1775m). vp-gitops component
+pods rolled at 01:06Z (redis 50m; repo/server/dex/applicationSet 100m; all
+memory/limits unchanged); rhbk-operator pod rolled at 01:10Z54 to
+req 100m/450Mi, lim 700m/450Mi (full CSV values replicated). ArgoCD CR
+verification gate: all five CPU leaves merged, `timeout.reconciliation:
+600s` intact. Note: the `minilab-prod` app reports Degraded from the
+rhbk Subscription's pre-existing `ResolutionFailed`/`AtLatestKnown`
+condition (since 2026-11-14, OLM catalog re-resolution quirk; present
+before this run — installed CSV is unaffected).
+
 
