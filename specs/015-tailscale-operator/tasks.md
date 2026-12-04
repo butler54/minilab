@@ -22,9 +22,9 @@ description: "Task list for feature 015-tailscale-operator implementation"
 
 **Purpose**: Chart skeleton and the feasibility doc on-branch
 
-- [ ] T001 Commit `docs/tailscale-feasibility.md` (currently untracked; cited by the spec) on branch `015-tailscale-operator`
-- [ ] T002 [P] Create `charts/tailscale-config/Chart.yaml` (name `tailscale-config`, version `0.1.0`, description per plan.md; mirror `charts/dex-config/Chart.yaml` style)
-- [ ] T003 [P] Create `charts/tailscale-config/values.yaml` with `proxyClass.enabled: false`, `devicePlugin.enabled: false`, `netpol.targets: []` (commit-A staging flags per contracts/tailscale-values-contract.md)
+- [x] T001 Commit `docs/tailscale-feasibility.md` (currently untracked; cited by the spec) on branch `015-tailscale-operator`
+- [x] T002 [P] Create `charts/tailscale-config/Chart.yaml` (name `tailscale-config`, version `0.1.0`, description per plan.md; mirror `charts/dex-config/Chart.yaml` style)
+- [x] T003 [P] Create `charts/tailscale-config/values.yaml` with `proxyClass.enabled: false`, `devicePlugin.enabled: false`, `netpol.targets: []` (commit-A staging flags per contracts/tailscale-values-contract.md)
 
 ---
 
@@ -34,13 +34,13 @@ description: "Task list for feature 015-tailscale-operator implementation"
 
 **⚠️ CRITICAL**: Nothing deploys until this phase + US1 are complete and G0 prerequisites hold.
 
-- [ ] T004 Add `tailscale` namespace and the `tailscale` + `tailscale-config` application entries to `values-prod.yaml` exactly per contracts/tailscale-values-contract.md (chart pin `"1.104.7"` + digest comment, `extraValueFiles`, sync-wave comments)
-- [ ] T005 [P] Create `overrides/values-tailscale.yaml` per contracts/tailscale-values-contract.md (ghcr mirrors, `XDG_CONFIG_HOME=/tmp`, requests `50m/192Mi`, `defaultProxyClass: openshift`, `apiServerProxyConfig.mode: noauth`, `oauth.*` unset)
-- [ ] T006 [P] Create `charts/tailscale-config/templates/oauth-es.yaml` — ExternalSecret syncing Vault `secret/hub/tailscale-oauth` (keys `client-id`/`client-secret`) to Secret `operator-oauth` (keys `client_id`/`client_secret`) via ClusterSecretStore `vault-backend`; mirror `charts/dex-config/templates/dex-github-oauth-es.yaml`
-- [ ] T007 [P] Create `charts/tailscale-config/templates/scc.yaml` — SCC `tailscale-proxy` (allowPrivilegedContainer true, caps NET_ADMIN/NET_RAW, RunAsAny user, MustRunAs SELinux, RunAsAny fsGroup, seccomp runtime/default, no hostPath, no groups) + ClusterRole `tailscale-proxy-scc` (`use` by resourceNames) + RoleBinding in ns `tailscale` with the single subject `system:serviceaccount:tailscale:proxies`, per plan.md §scc and docs/tailscale-feasibility.md §4.1
-- [ ] T008 [P] Add the `tailscale-oauth` entry to `values-secret.yaml.template` (fields `client-id`/`client-secret`, `onMissingValue: prompt`, vaultPrefixes [hub], `vaultPolicy: validatedPatternDefaultPolicy`)
-- [ ] T009 Create `tests/test-tailscale-values.sh` in house bash style + a `make` target in `Makefile`: asserts chart pin `1.104.7` exactly once with digest recorded, no vendored chart content under `charts/`, SCC RoleBinding subject is exactly `system:serviceaccount:tailscale:proxies`, `XDG_CONFIG_HOME` env present, `apiServerProxyConfig.mode: noauth`, secret-template entry present, staged flags consistent with `STAGE` env (default `A`); device-plugin digest pin asserted at `STAGE=B`
-- [ ] T010 Run the full static suite: new test with `STAGE=A`, plus `make validate-schema`, `make validate-cluster`, `make argo-healthcheck` — all green before any merge
+- [x] T004 Add `tailscale` namespace and the `tailscale` + `tailscale-config` application entries to `values-prod.yaml` exactly per contracts/tailscale-values-contract.md (chart pin `"1.104.7"` + digest comment, `extraValueFiles`, sync-wave comments)
+- [x] T005 [P] Create `overrides/values-tailscale.yaml` per contracts/tailscale-values-contract.md (ghcr mirrors, `XDG_CONFIG_HOME=/tmp`, requests `50m/192Mi`, `defaultProxyClass: openshift`, `apiServerProxyConfig.mode: noauth`, `oauth.*` unset)
+- [x] T006 [P] Create `charts/tailscale-config/templates/oauth-es.yaml` — ExternalSecret syncing Vault `secret/hub/tailscale-oauth` (keys `client-id`/`client-secret`) to Secret `operator-oauth` (keys `client_id`/`client_secret`) via ClusterSecretStore `vault-backend`; mirror `charts/dex-config/templates/dex-github-oauth-es.yaml`
+- [x] T007 [P] Create `charts/tailscale-config/templates/scc.yaml` — SCC `tailscale-proxy` (allowPrivilegedContainer true, caps NET_ADMIN/NET_RAW, RunAsAny user, MustRunAs SELinux, RunAsAny fsGroup, seccomp runtime/default, no hostPath, no groups) + ClusterRole `tailscale-proxy-scc` (`use` by resourceNames) + RoleBinding in ns `tailscale` with the single subject `system:serviceaccount:tailscale:proxies`, per plan.md §scc and docs/tailscale-feasibility.md §4.1
+- [x] T008 [P] Add the `tailscale-oauth` entry to `values-secret.yaml.template` (fields `client-id`/`client-secret`, `onMissingValue: prompt`, vaultPrefixes [hub], `vaultPolicy: validatedPatternDefaultPolicy`)
+- [x] T009 Create `tests/test-tailscale-values.sh` in house bash style + a `make` target in `Makefile`: asserts chart pin `1.104.7` exactly once with digest recorded, no vendored chart content under `charts/`, SCC RoleBinding subject is exactly `system:serviceaccount:tailscale:proxies`, `XDG_CONFIG_HOME` env present, `apiServerProxyConfig.mode: noauth`, secret-template entry present, staged flags consistent with `STAGE` env (default `A`); device-plugin digest pin asserted at `STAGE=B`
+- [x] T010 Run the full static suite: new test with `STAGE=A`, plus `make validate-schema`, `make validate-cluster`, `make argo-healthcheck` — all green before any merge
 
 **Checkpoint**: Commit A is fully declared in Git and statically validated.
 
