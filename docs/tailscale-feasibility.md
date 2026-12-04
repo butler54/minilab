@@ -420,13 +420,13 @@ Grants (HuJSON) — the tailnet is where access is *denied by default*:
 },
 "grants": [
   // who may reach the exposed Kubernetes API proxy (operator device, in-process mode)
-  {"src": ["<owner-login>"], "dst": ["tag:k8s-operator"], "ip": ["tcp/443"]},
+  {"src": ["<owner-login>"], "dst": ["tag:k8s-operator"], "ip": ["tcp:443"]},
   // who may reach generically exposed Services (default proxy tag); prefer
   // per-service tags (tailscale.com/tags) + per-service grants for anything sensitive
-  {"src": ["<owner-login>"], "dst": ["tag:k8s"], "ip": ["tcp/<svc-port>"]},
+  {"src": ["<owner-login>"], "dst": ["tag:k8s"], "ip": ["tcp:<svc-port>"]},
   // the ONLY thing cluster egress may touch: the NAS backup port.
   // Alternative to the host alias: tag the NAS device itself and use that tag.
-  {"src": ["tag:k8s-nas-backup"], "dst": ["nas"], "ip": ["tcp/<nas-backup-port>"]}
+  {"src": ["tag:k8s-nas-backup"], "dst": ["nas"], "ip": ["tcp:<nas-backup-port>"]}
 ]
 ```
 
@@ -612,7 +612,7 @@ the listener was closed, not the tailnet grant.
   --token=<kube:admin-token>` then `oc get nodes`. *Pass:* API works over the
   tailnet address with token auth; **policy negative tests required** — a
   non-granted tailnet identity cannot connect, *and* the tested identity's grant
-  to the known-working listener is temporarily revoked (drop `tcp/443` from its
+  to the known-working listener is temporarily revoked (drop `tcp:443` from its
   `dst: ["tag:k8s-operator"]` grant, retry → refused), then restored and
   re-verified to connect. A port nothing listens on proves nothing. *Note:* client-cert auth
   expected to fail through the proxy (TLS termination) — token only.
