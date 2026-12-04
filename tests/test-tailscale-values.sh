@@ -130,6 +130,10 @@ else:
     chk(len(dp_scc) == 1, "STAGE=B: SCC tailscale-device-plugin must render")
     if dp_scc:
         chk(dp_scc[0].get("allowPrivilegedContainer") is False, "device-plugin SCC must NOT allow privileged containers")
+        chk(dp_scc[0].get("allowHostDirVolumePlugin") is True,
+            "device-plugin SCC must set allowHostDirVolumePlugin true (OCP 5.0 strips hostPath from .volumes otherwise — G2 live-learned)")
+        chk((((dp_scc[0].get("seLinuxContext") or {}).get("seLinuxOptions")) or {}).get("type") == "spc_t",
+            "device-plugin SCC must use SELinux type spc_t (kubelet socket dial needs it; privileged-free — G2 live-learned)")
         chk("hostPath" in (dp_scc[0].get("volumes") or []), "device-plugin SCC must allow hostPath volumes")
 
 scc_obj = [s for s in by_kind.get("SecurityContextConstraints") or [] if s["metadata"]["name"] == "tailscale-proxy"]

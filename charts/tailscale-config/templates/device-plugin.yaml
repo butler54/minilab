@@ -16,10 +16,20 @@ kind: SecurityContextConstraints
 metadata:
   name: tailscale-device-plugin
 allowPrivilegedContainer: false
-runAsUser:
-  type: RunAsAny
+# OCP 5.0 strips 'hostPath' from .volumes unless this legacy boolean is also
+# set — without it the SCC silently loses hostPath admission (live-learned,
+# gate G2) and ArgoCD shows a permanent OutOfSync.
+allowHostDirVolumePlugin: true
+# Gate G2 live-learned: the container MCS label cannot dial the kubelet
+# device-plugin socket (connect: permission denied). spc_t is the
+# OpenShift-standard device-plugin SELinux type — narrower than privileged:
+# still no host namespaces, no caps, allowPrivilegedContainer false.
 seLinuxContext:
   type: MustRunAs
+  seLinuxOptions:
+    type: spc_t
+runAsUser:
+  type: RunAsAny
 fsGroup:
   type: RunAsAny
 seccompProfiles:
