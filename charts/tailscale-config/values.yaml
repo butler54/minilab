@@ -26,12 +26,16 @@ devicePlugin:
   # Concurrent tun-mode proxy ceiling (slot only frees when its pod is gone).
   tunCount: 4
 
-# Egress proxy ingress isolation — one entry per tailnet target Service.
-# Steady-state usage objects are future phases; entries added when they ship.
-netpol:
-  targets: []
-  # - name: nas-backup
-  #   parentResource: nas-backup
-  #   parentResourceNs: minilab
-  #   allowedNamespace: minilab
-  #   port: <nas-backup-port>
+# Egress points — one entry per tailnet target (spec FR-009). Each entry
+# renders the ExternalName Service in the consumer namespace AND its
+# ingress-isolation netpol on the proxy pod. Each target costs one proxy
+# pod (one tun slot) and one per-target tailnet tag+grant. Capacity review
+# before adding entries: tun pool is 4 concurrent proxies.
+egress:
+  targets:
+  - name: nas-metrics
+    namespace: minilab
+    fqdn: nas.story-beta.ts.net
+    tag: tag:k8s-nas-backup
+    port: 9100
+    allowedNamespace: minilab

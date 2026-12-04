@@ -1,0 +1,46 @@
+{{- range .Values.egress.targets }}
+# One Git-declared egress point per tailnet target (spec FR-009): consumers
+# dial {{ .name }}.{{ .namespace }}.svc — never a raw 100.x address or a
+# ts.net name. Each target costs one proxy pod (one tun slot), one
+# per-target tag (tailnet grant scope), and this netpol entry.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+  namespace: {{ .namespace }}
+  annotations:
+    tailscale.com/tailnet-fqdn: {{ .fqdn }}
+    tailscale.com/tags: {{ .tag }}
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+  - port: {{ .port }}
+---
+# Ingress isolation for this target's proxy pod (cluster-side guard; the
+# tailnet grant is the primary layer). Selector labels are set by the
+# operator on standalone Service proxies at 1.104.7. Ingress only: the
+# proxy's own control-plane / DERP / WireGuard egress stays open.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-proxy-{{ .name }}
+  namespace: tailscale
+spec:
+  podSelector:
+    matchLabels:
+      tailscale.com/parent-resource-type: svc
+      tailscale.com/parent-resource: {{ .name }}
+      tailscale.com/parent-resource-ns: {{ .namespace }}
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .allowedNamespace }}
+    ports:
+    - protocol: TCP
+      port: {{ .port }}
+---
+{{- end }}

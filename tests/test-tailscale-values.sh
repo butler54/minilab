@@ -77,7 +77,7 @@ else:
         f"STAGE={stage} pinned but values.yaml encodes stage {derived} (flags must match the commit being validated)")
 
 # --- c) pattern chart (rendered like test-dex-values.sh) ------------------
-for tpl in ("proxyclass.yaml", "device-plugin.yaml", "netpol.yaml"):
+for tpl in ("proxyclass.yaml", "device-plugin.yaml", "egress.yaml"):
     chk(os.path.isfile(f"{root}/charts/tailscale-config/templates/{tpl}"),
         f"charts/tailscale-config/templates/{tpl} must exist (commit B templates)")
 
@@ -179,6 +179,28 @@ dp = cv.get("devicePlugin") or {}
 chk(dp.get("image", {}).get("digest", "").startswith("sha256:"),
     "devicePlugin.image.digest must be pinned (docker.io only, no semver tags — research.md R4)")
 chk(dp.get("tunCount", 0) >= 4, "devicePlugin.tunCount must be >= 4 (upstream default 1 would cap concurrent proxies)")
+
+# --- g) egress usage objects (one entry per tailnet target) ---------------
+egress = [e for e in by_kind.get("Service") or [] if e.get("spec", {}).get("type") == "ExternalName"]
+for e in egress:
+    ann = e["metadata"].get("annotations") or {}
+    chk(ann.get("tailscale.com/tailnet-fqdn"), f"egress Service {e['metadata']['name']} must set tailscale.com/tailnet-fqdn")
+    chk(ann.get("tailscale.com/tags", "").startswith("tag:"), f"egress Service {e['metadata']['name']} must carry a per-target tag")
+ev = cv.get("egress") or {}
+for t in ev.get("targets") or []:
+    match = [e for e in egress if e["metadata"]["name"] == t["name"] and e["metadata"]["namespace"] == t["namespace"]]
+    chk(len(match) == 1, f"egress target {t['name']} must render exactly one ExternalName Service in ns {t['namespace']}")
+    if match:
+        ports = [p["port"] for p in match[0]["spec"].get("ports") or []]
+        chk(ports == [t["port"]], f"egress Service {t['name']} port must be {t['port']}")
+    nps = [n for n in by_kind.get("NetworkPolicy") or [] if n["metadata"]["name"] == f"egress-proxy-{t['name']}"]
+    chk(len(nps) == 1, f"egress target {t['name']} must render its netpol egress-proxy-{t['name']}")
+    if nps:
+        sel = (nps[0]["spec"].get("podSelector") or {}).get("matchLabels") or {}
+        chk(sel.get("tailscale.com/parent-resource") == t["name"] and sel.get("tailscale.com/parent-resource-ns") == t["namespace"],
+            f"netpol for {t['name']} must select the proxy by parent-resource labels")
+        chk(nps[0]["spec"]["ingress"][0]["ports"][0]["port"] == t["port"],
+            f"netpol for {t['name']} must allow only port {t['port']}")
 
 # --- f) secret template entry ---------------------------------------------
 tmpl = open(f"{root}/values-secret.yaml.template").read()

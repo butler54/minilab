@@ -62,7 +62,9 @@ No other upstream keys are set. Tag values stay at chart defaults (appVersion).
 |-----|------|----------|----------|--------|
 | `proxyClass.enabled` | bool | `false` | `true` | renders `proxyclass.yaml` |
 | `devicePlugin.enabled` | bool | `false` | `true` | renders `device-plugin.yaml` |
-| `netpol.targets` | list | `[]` | `[]` (future) | renders per-target `netpol.yaml` entries |
+| `egress.targets[]` | list | `[]` | one entry per tailnet target | renders `egress.yaml`: ExternalName Service in the consumer namespace **and** its proxy netpol |
+
+Each `egress.targets` entry: `name` (Service name), `namespace` (consumer ns), `fqdn` (tailnet target), `tag` (per-target identity, must have a matching tailnet grant), `port`, `allowedNamespace` (netpol allow-list). Current target: `nas-metrics` (minilab → nas.story-beta.ts.net:9100, `tag:k8s-nas-backup`).
 
 `scc.yaml` and `oauth-es.yaml` render unconditionally (commit A needs both; the
 SCC grant is inert while no proxy pod exists).
