@@ -52,7 +52,7 @@ description: "Task list for feature 015-tailscale-operator implementation"
 
 **Independent Test**: Gate G1 checks in `specs/015-tailscale-operator/quickstart.md` (operator Running under `restricted-v3`, `operator-oauth` Secret present, CRDs installed, `tailscale-operator` device in the tailnet).
 
-- [ ] T011 [US1] Confirm G0 prerequisites with the owner (checklist in `specs/015-tailscale-operator/quickstart.md`): tagOwners, OAuth client, MagicDNS+HTTPS, grant-overlap audit, and `vault kv get secret/hub/tailscale-oauth` non-empty via `oc --context ... -n vault exec vault-0`
+- [x] T011 [US1] Confirm G0 prerequisites with the owner (checklist in `specs/015-tailscale-operator/quickstart.md`): tagOwners, OAuth client, MagicDNS+HTTPS, grant-overlap audit, and `vault kv get secret/hub/tailscale-oauth` non-empty via `oc --context ... -n vault exec vault-0`
 - [ ] T012 [US1] Merge Phase 1+2 work as commit A to `main` (staged flags false), then watch `minilab-prod` and the child `tailscale`/`tailscale-config` Applications sync to Healthy via `oc --context ... -n vp-gitops get application`
 - [ ] T013 [US1] Run gate G1 per quickstart.md (pod Running, `openshift.io/scc: restricted-v3` annotation, Secret, CRD, `oc auth can-i use securitycontextconstraints/tailscale-proxy --as=system:serviceaccount:tailscale:operator` → no, device visible with `tag:k8s-operator`); if a CRD sync fails with `Too long`, apply the documented ServerSideApply escape hatch (restate `automated: {}`) from contracts/tailscale-values-contract.md
 - [ ] T014 [US1] Record G1 evidence (commands + results) in `specs/015-tailscale-operator/quickstart.md` under a "Run log" heading and mark the story complete
