@@ -1,0 +1,42 @@
+{{- if .Values.proxyClass.enabled }}
+# De-privileging seam for ALL operator-created proxies (defaultProxyClass).
+# Upstream ships tun-mode proxies privileged by default; this replaces the
+# main container's securityContext wholesale (ProxyClass semantics) with the
+# minimal caps + device-slot shape. The init container keeps the operator's
+# embedded privileged sysctler (<1s) — rung 2 below removes it if gate G2
+# proves a NET_ADMIN container can write the sysctls on this platform.
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: openshift
+  namespace: {{ .Release.Namespace }}
+spec:
+  statefulSet:
+    pod:
+      tailscaleContainer:
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+            add:
+            - NET_ADMIN
+            - NET_RAW
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 20m
+            memory: 64Mi
+          limits:
+            squat.ai/tun: "1"
+      # Rung 2 (G2 probe): uncomment + flip allowPrivilegedContainer false in
+      # scc.yaml if a non-privileged NET_ADMIN init container can write
+      # net.ipv4.ip_forward and net.ipv6.conf.all.forwarding on RHCOS/SELinux.
+      # tailscaleInitContainer:
+      #   securityContext:
+      #     privileged: false
+      #     capabilities:
+      #       add:
+      #       - NET_ADMIN
+{{- end }}

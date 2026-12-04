@@ -1,0 +1,30 @@
+{{- range .Values.netpol.targets }}
+# Ingress isolation for one egress proxy pod (cluster-side guard; tailnet
+# grants are the primary layer). Selector labels are set by the operator on
+# standalone Service proxies at 1.104.7 (ingress AND egress) — name+ns
+# narrow to this one target. Ingress only: the proxy's own control-plane /
+# DERP / WireGuard egress stays open. NOTE: parent-resource-type alone would
+# also select ingress Service proxies.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-proxy-{{ .name }}
+  namespace: tailscale
+spec:
+  podSelector:
+    matchLabels:
+      tailscale.com/parent-resource-type: svc
+      tailscale.com/parent-resource: {{ .parentResource }}
+      tailscale.com/parent-resource-ns: {{ .parentResourceNs }}
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .allowedNamespace }}
+    ports:
+    - protocol: TCP
+      port: {{ .port }}
+---
+{{- end }}
