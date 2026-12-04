@@ -24,18 +24,36 @@ devicePlugin:
     digest: sha256:6fd8023741b24c0302a97153605ff77f4d55535a4b5a8b0c8502b208e8310525
   domain: squat.ai
   # Concurrent tun-mode proxy ceiling (slot only frees when its pod is gone).
-  tunCount: 4
+  # Raised 4 -> 6 at the 3-egress-target expansion (2026-12-04): 3 steady
+  # targets + headroom for one ingress exposure or gate fixture.
+  tunCount: 6
 
 # Egress points — one entry per tailnet target (spec FR-009). Each entry
 # renders the ExternalName Service in the consumer namespace AND its
 # ingress-isolation netpol on the proxy pod. Each target costs one proxy
 # pod (one tun slot) and one per-target tailnet tag+grant. Capacity review
-# before adding entries: tun pool is 4 concurrent proxies.
+# before adding entries: the tun pool is tunCount concurrent proxies.
 egress:
+  # Port scope: ALL ports for now (owner decision 2026-12-04, "start with
+  # all ports, will refine"); netpol is namespace-scoped only and tailnet
+  # grants are ip:*. Refine per target by narrowing the netpol ingress
+  # rule and the console grant.
   targets:
   - name: nas-metrics
     namespace: minilab
     fqdn: nas.story-beta.ts.net
     tag: tag:k8s-nas-backup
-    port: 9100
+    ports: [9100]
+    allowedNamespace: minilab
+  - name: donnager-linux
+    namespace: minilab
+    fqdn: donnager-linux.story-beta.ts.net
+    tag: tag:k8s-donnager
+    ports: [22, 80, 443, 9100]
+    allowedNamespace: minilab
+  - name: homeassistant
+    namespace: minilab
+    fqdn: homeassistant.story-beta.ts.net
+    tag: tag:k8s-homeassistant
+    ports: [8123, 80, 443]
     allowedNamespace: minilab

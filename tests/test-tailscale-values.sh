@@ -122,7 +122,8 @@ else:
         chk("sha256:6fd8023741b24c0302a97153605ff77f4d55535a4b5a8b0c8502b208e8310525" in c.get("image", ""),
             "device plugin image must carry the pinned index digest")
         chk("--domain=squat.ai" in c.get("args", []), "device plugin must run with --domain=squat.ai (not the devic.es default)")
-        chk(any('"count":4' in a for a in c.get("args", [])), "device plugin tun group count must be 4")
+        chk(any(f'"count":{cv.get("devicePlugin", {}).get("tunCount", 0)}' in a for a in c.get("args", [])),
+            "device plugin tun group count must match devicePlugin.tunCount")
         chk(c.get("securityContext", {}).get("capabilities", {}).get("drop") == ["ALL"],
             "device plugin container must drop ALL caps")
     dsc = by_kind.get("SecurityContextConstraints") or []
@@ -187,20 +188,23 @@ for e in egress:
     chk(ann.get("tailscale.com/tailnet-fqdn"), f"egress Service {e['metadata']['name']} must set tailscale.com/tailnet-fqdn")
     chk(ann.get("tailscale.com/tags", "").startswith("tag:"), f"egress Service {e['metadata']['name']} must carry a per-target tag")
 ev = cv.get("egress") or {}
+chk(len(ev.get("targets") or []) <= 6, "egress targets must stay within the tun pool budget (capacity review required beyond 6)")
 for t in ev.get("targets") or []:
     match = [e for e in egress if e["metadata"]["name"] == t["name"] and e["metadata"]["namespace"] == t["namespace"]]
     chk(len(match) == 1, f"egress target {t['name']} must render exactly one ExternalName Service in ns {t['namespace']}")
     if match:
-        ports = [p["port"] for p in match[0]["spec"].get("ports") or []]
-        chk(ports == [t["port"]], f"egress Service {t['name']} port must be {t['port']}")
+        ports = sorted(p["port"] for p in match[0]["spec"].get("ports") or [])
+        chk(ports == sorted(t.get("ports") or []), f"egress Service {t['name']} ports must be {t.get('ports')}")
     nps = [n for n in by_kind.get("NetworkPolicy") or [] if n["metadata"]["name"] == f"egress-proxy-{t['name']}"]
     chk(len(nps) == 1, f"egress target {t['name']} must render its netpol egress-proxy-{t['name']}")
     if nps:
         sel = (nps[0]["spec"].get("podSelector") or {}).get("matchLabels") or {}
         chk(sel.get("tailscale.com/parent-resource") == t["name"] and sel.get("tailscale.com/parent-resource-ns") == t["namespace"],
             f"netpol for {t['name']} must select the proxy by parent-resource labels")
-        chk(nps[0]["spec"]["ingress"][0]["ports"][0]["port"] == t["port"],
-            f"netpol for {t['name']} must allow only port {t['port']}")
+        chk("ports" not in nps[0]["spec"]["ingress"][0],
+            f"netpol for {t['name']} must not restrict ports (owner decision 2026-12-04: all ports, refine later)")
+        allowed = (nps[0]["spec"]["ingress"][0]["from"][0].get("namespaceSelector") or {}).get("matchLabels", {}).get("kubernetes.io/metadata.name")
+        chk(allowed == t["allowedNamespace"], f"netpol for {t['name']} must allow-list only ns {t['allowedNamespace']}")
 
 # --- f) secret template entry ---------------------------------------------
 tmpl = open(f"{root}/values-secret.yaml.template").read()
