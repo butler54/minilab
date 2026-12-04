@@ -146,3 +146,38 @@ that is not a pass.
   via the SNO LAN IP (disco ping 1ms).
 - **Pending**: G4 negative tests (T016) — grant-toggle with/without test
   on `tcp:443`; then commit B (T017–T023).
+
+### 2026-12-04 — commit B deployed, G2 PASS + G5-positive preview
+
+- **Deploy (T021)**: commit B merged (88bcf68); child app needed a manual
+  refresh annotation to pick up the revision beyond the 3-min poll.
+- **G2 admission PASS**: ProxyClass `openshift` ProxyClassValid; device
+  plugin registered (`squat.ai/tun: 4` allocatable); two concurrent proxy
+  pods (ingress fixture + egress fixture) admitted under
+  `openshift.io/scc: tailscale-proxy` with caps exactly NET_ADMIN+NET_RAW
+  (drop ALL), RuntimeDefault seccomp, `squat.ai/tun: 1` limits,
+  `ip_forward=1`; init container privileged as templated (rung 1).
+- **G2 live-learned fixes (both now in Git, f0dc36f + test guards)**:
+  1. OCP 5.0 API server strips `hostPath` from SCC `.volumes` unless the
+     legacy `allowHostDirVolumePlugin: true` is also set — caused permanent
+     ArgoCD OutOfSync + pod admission failure.
+  2. The container MCS label cannot dial the kubelet device-plugin socket;
+     fixed with SELinux type `spc_t` (device-plugin-standard, still
+     non-privileged, caps dropped, no host namespaces). Narrower than the
+     documented privileged fallback; privileged-for-one-SA not needed.
+- **Rung-2 probe: NOT achievable** — a non-privileged NET_ADMIN container
+  gets EROFS writing `/proc/sys/net/ipv4/ip_forward` (runtimes mount
+  /proc/sys read-only for non-privileged containers). The privileged <1s
+  sysctler init container is the permanent shape; SCC stays
+  `allowPrivilegedContainer: true`.
+- **Startup race (self-healed)**: proxy pods crashlooped ~4 restarts with
+  `tstun.New: no such device` while the kubelet device allocations settled
+  after plugin registration; recovered at restart 5 (chart retry policy).
+  A standalone test pod (same SA/SCC/caps/limit) opened /dev/net/tun fine,
+  confirming the platform path.
+- **G5-positive preview (fixtures)**: egress proxy installed forwarding
+  rules to 100.102.229.31 (nas). From a minilab pod:
+  `http://ts-g2-nas.minilab.svc:9100/metrics` → 200, 217 KB (DNS path) and
+  direct proxy-pod-IP:9100 → 200 (IP path). Tailnet grant
+  `tag:k8s-nas-backup → nas` enforced working. Negative tests (G5a/b) and
+  netpol entry still pending.
