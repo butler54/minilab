@@ -16,7 +16,8 @@ spec:
   externalName: placeholder
   ports:
   {{- range .ports }}
-  - port: {{ . }}
+  - name: port-{{ . }}
+    port: {{ . }}
   {{- end }}
 ---
 # Ingress isolation for this target's proxy pod (cluster-side guard; the

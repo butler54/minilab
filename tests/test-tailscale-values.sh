@@ -193,8 +193,9 @@ for t in ev.get("targets") or []:
     match = [e for e in egress if e["metadata"]["name"] == t["name"] and e["metadata"]["namespace"] == t["namespace"]]
     chk(len(match) == 1, f"egress target {t['name']} must render exactly one ExternalName Service in ns {t['namespace']}")
     if match:
-        ports = sorted(p["port"] for p in match[0]["spec"].get("ports") or [])
-        chk(ports == sorted(t.get("ports") or []), f"egress Service {t['name']} ports must be {t.get('ports')}")
+        sports = match[0]["spec"].get("ports") or []
+        chk(sorted(p["port"] for p in sports) == sorted(t.get("ports") or []), f"egress Service {t['name']} ports must be {t.get('ports')}")
+        chk(all(p.get("name") for p in sports), f"egress Service {t['name']} ports must be named (k8s requires names for multi-port Services)")
     nps = [n for n in by_kind.get("NetworkPolicy") or [] if n["metadata"]["name"] == f"egress-proxy-{t['name']}"]
     chk(len(nps) == 1, f"egress target {t['name']} must render its netpol egress-proxy-{t['name']}")
     if nps:
