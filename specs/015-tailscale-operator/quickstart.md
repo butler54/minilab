@@ -181,3 +181,23 @@ that is not a pass.
   direct proxy-pod-IP:9100 → 200 (IP path). Tailnet grant
   `tag:k8s-nas-backup → nas` enforced working. Negative tests (G5a/b) and
   netpol entry still pending.
+
+### 2026-12-04 — egress promoted to Git, fixtures cleaned, G5-positive + isolation PASS
+
+- **Egress usage objects**: `egress.targets` in charts/tailscale-config now
+  renders, per tailnet target, the ExternalName Service in the consumer
+  namespace AND its proxy netpol (netpol.yaml folded into egress.yaml).
+  First target: `nas-metrics` (minilab → nas.story-beta.ts.net:9100,
+  tag:k8s-nas-backup). Test-asserted (Service shape, tag, netpol
+  selector/port). Merged ca1dd6f.
+- **Live**: proxy ts-nas-metrics-g94k4-0 Running (0 restarts), forwarding
+  rules installed. From a minilab pod:
+  `http://nas-metrics.minilab.svc:9100/metrics` → 200, 217 KB.
+- **G5b isolation negative PASS**: from ns `default` (outside the netpol
+  allow-list) the same URL times out — namespace isolation enforced.
+- **Fixture cleanup PASS**: ts-g2-ingress + ts-g2-nas deleted; their ts-*
+  StatefulSets/Pods/Secrets and tailnet devices gone (no residue on the
+  Mac's peer list); 1 of 4 tun slots in use (nas-metrics only).
+- **Pending in G5**: (a) same-identity different-target refusal
+  (with/without-grant on a second target) — needs a temporary second
+  egress fixture + grant toggle; also G4 negative (T016) and G3 (T023).
