@@ -36,6 +36,10 @@ validate-openshell: ## Renders and validates the OpenShell platform charts and t
 	@tests/test-keycloak-realm.sh
 	@tests/test-external-refs.sh
 
+.PHONY: validate-tailscale
+validate-tailscale: ## Validates the tailscale operator values/config contract (feature 015); STAGE=A (default) or STAGE=B
+	@STAGE=$${STAGE:-A} tests/test-tailscale-values.sh
+
 .PHONY: validate-openshell-live
 validate-openshell-live: check-openshell-cli ## Live-cluster auth smoke test (Keycloak OIDC + gateway); requires oc + DNS access
 	@tests/test-openshell-auth-smoke.sh

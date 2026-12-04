@@ -41,6 +41,9 @@ clusterGroup:
       operatorGroup: true
       # RHBK is OwnNamespace/SingleNamespace-only (csv.installModes) — scope it.
       targetNamespaces: [keycloak-system]
+    tailscale:
+      # Feature 015: k8s operator + ALL proxy pods live here (one blast
+      # radius for the SCC exceptions — docs/tailscale-feasibility.md §4).
   subscriptions:
     lvms-operator:
       name: lvms-operator
@@ -270,6 +273,33 @@ clusterGroup:
       path: charts/hermes-agent
       annotations:
         argocd.argoproj.io/sync-wave: "+3"
+    tailscale:
+      name: tailscale
+      namespace: tailscale
+      project: default
+      # External chart (specs/007 contract): upstream Tailscale k8s operator,
+      # exact pin. Waves are cosmetic (no ArgoCD health check for Application);
+      # real staging is the two-commit sequence in
+      # specs/015-tailscale-operator/quickstart.md.
+      # src: https://github.com/tailscale/tailscale (cmd/k8s-operator/deploy/chart)
+      # digest 55d1df3c16b2ac1871908b78f37b4c341b963b3bb626ab1c18ed48b69620ef8b
+      repoURL: https://pkgs.tailscale.com/helmcharts
+      chart: tailscale-operator
+      chartVersion: "1.104.7"
+      extraValueFiles:
+      - '/overrides/values-tailscale.yaml'
+      annotations:
+        argocd.argoproj.io/sync-wave: "-5"
+    tailscale-config:
+      name: tailscale-config
+      namespace: tailscale
+      project: default
+      # Feature 015: pattern-owned config — proxy SCC+RBAC, OAuth
+      # ExternalSecret; ProxyClass + tun device plugin + netpol are gated off
+      # in commit A and flipped on in commit B (chart values.yaml flags).
+      path: charts/tailscale-config
+      annotations:
+        argocd.argoproj.io/sync-wave: "-4"
   projects:
   - default
   - external-secrets

@@ -1,0 +1,30 @@
+# Tailscale operator values (feature 015, specs/015-tailscale-operator/
+# contracts/tailscale-values-contract.md). Key surface is exhaustive on
+# purpose — nothing else is set; tags stay at chart defaults (appVersion).
+operatorConfig:
+  image:
+    # ghcr mirror; docker.io pulls are unverified from this cluster. ghcr tags
+    # are v-prefixed and the chart default tag is appVersion (v1.104.7), so
+    # only the repository is overridden.
+    repository: ghcr.io/tailscale/k8s-operator
+  # OpenShift non-root fix (tailscale issue #10638): tsnet writes
+  # $XDG_CONFIG_HOME/tsnet-operator — without this the operator crashloops
+  # on /.config under restricted-v3.
+  extraEnv:
+  - name: XDG_CONFIG_HOME
+    value: /tmp
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+  # oauth.* intentionally unset -> operator mounts pre-created Secret
+  # 'operator-oauth' (ExternalSecret in charts/tailscale-config).
+proxyConfig:
+  image:
+    repository: ghcr.io/tailscale/tailscale
+  # Pattern-owned ProxyClass (charts/tailscale-config) for ALL proxies.
+  defaultProxyClass: openshift
+apiServerProxyConfig:
+  # In-process, credential-transparent API proxy: kube:admin tokens pass
+  # through; tailnet grants gate who reaches it. No impersonation RBAC.
+  mode: noauth

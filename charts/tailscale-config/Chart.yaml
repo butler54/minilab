@@ -1,0 +1,5 @@
+apiVersion: v2
+name: tailscale-config
+description: Tailscale platform config — proxy SCC+RBAC, OAuth ExternalSecret, ProxyClass, tun device plugin, egress netpol (feature 015)
+type: application
+version: 0.1.0

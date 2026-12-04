@@ -1,0 +1,26 @@
+# Operator OAuth credentials: Vault -> Secret operator-oauth. Keys are
+# EXACTLY client_id / client_secret (chart reads /oauth/client_id and
+# /oauth/client_secret; chart templates/deployment.yaml at 1.104.7).
+# Ungated: commit A needs it — the operator pod waits (ContainerCreating,
+# no crashloop) until this reconciles.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tailscale-operator-oauth-es
+  namespace: {{ .Release.Namespace }}
+spec:
+  refreshInterval: {{ .Values.oauth.refreshInterval }}
+  secretStoreRef:
+    name: {{ .Values.secretStore.name }}
+    kind: {{ .Values.secretStore.kind }}
+  target:
+    name: operator-oauth
+  data:
+  - secretKey: client_id
+    remoteRef:
+      key: {{ .Values.oauth.remoteKey }}
+      property: client-id
+  - secretKey: client_secret
+    remoteRef:
+      key: {{ .Values.oauth.remoteKey }}
+      property: client-secret
