@@ -1,0 +1,110 @@
+# Quickstart: Tailscale Operator Rollout & Validation
+
+**Feature**: `015-tailscale-operator` | **Phase 1 artifact**
+
+Run guide for the staged rollout. Commands use
+`OC="oc --context default/api-sno-tokyo-brunch-com:6443/kube:admin"` — the shell's
+default context points at a different cluster. Deployment happens by pushing to
+`main` (parent app `minilab-prod` auto-syncs; it never prunes).
+
+## Prerequisites (G0 — owner, external, before commit A is merged)
+
+1. Tailnet `story-beta.ts.net`: MagicDNS **on**, HTTPS certificates **on**.
+2. `tagOwners`: `"tag:k8s-operator": []`; `tag:k8s`, `tag:k8s-nas-backup`,
+   `tag:k8s-apiserver` owned by `tag:k8s-operator`.
+3. OAuth client: scopes *Devices Core: write*, *Auth Keys: write*, tagged
+   `tag:k8s-operator`.
+4. Audit existing `acls`/grants for overlaps that already let the proxy tags (or a
+   wildcard) reach the NAS/cluster; narrow them.
+5. Seed Vault: `vault kv put secret/hub/tailscale-oauth client-id=… client-secret=…`
+   (keys exactly `client-id` / `client-secret`).
+6. From the node (or a debug pod): `podman pull` the pinned images —
+   `ghcr.io/tailscale/k8s-operator:v1.104.7`, `ghcr.io/tailscale/tailscale:v1.104.7`,
+   and the digest-pinned device plugin.
+7. Confirm a second tailnet client for the negative tests (or accept
+   sequential same-client tests with temporary grant toggles).
+
+## Commit A — install only
+
+Merge: `values-prod.yaml` entries, `overrides/values-tailscale.yaml`,
+`charts/tailscale-config` (with `proxyClass.enabled=false`,
+`devicePlugin.enabled=false`), `values-secret.yaml.template` entry, static test,
+and `docs/tailscale-feasibility.md`. Then push to `main`.
+
+Pass criteria (all must hold before commit B):
+
+```bash
+$OC get pod -n tailscale -l app.kubernetes.io/name=tailscale-operator   # Running
+$OC get pod -n tailscale -o jsonpath='{.items[0].metadata.annotations.openshift\.io/scc}'  # restricted-v3
+$OC get secret operator-oauth -n tailscale                               # exists
+$OC get crd proxyclasses.tailscale.com                                   # exists
+```
+
+Plus: device `tailscale-operator` visible in the admin console with
+`tag:k8s-operator`, and `oc auth can-i use securitycontextconstraints/tailscale-proxy
+--as=system:serviceaccount:tailscale:operator` → no.
+
+If the first sync fails with `metadata.annotations: Too long` on a CRD, add the
+documented escape hatch to the `tailscale` app entry (must restate `automated: {}`):
+
+```yaml
+    syncPolicy:
+      automated: {}
+      syncOptions: ["ServerSideApply=true"]
+```
+
+## Commit B — proxy path on
+
+Flip `proxyClass.enabled` and `devicePlugin.enabled` to `true`, push.
+
+Gate G2 (admission, not reachability):
+
+```bash
+$OC get proxyclass openshift -n tailscale            # Ready
+$OC get pod -n tailscale -l app=tailscale-device-plugin   # Running, not privileged
+$OC describe node sno | grep -i squat.ai/tun         # capacity 4
+```
+
+Then two throwaway annotated Services (one `expose=true`, one egress to an unused
+NAS port) to prove two concurrent proxies, checking per proxy pod: admitted under
+`openshift.io/scc: tailscale-proxy`, main container caps exactly
+`NET_ADMIN`+`NET_RAW` with `RuntimeDefault` seccomp and a `squat.ai/tun` limit,
+`cat /proc/sys/net/ipv4/ip_forward` → 1. **Delete both fixtures and wait for their
+`tailscale.com/finalizer` and `ts-*` resources to clear before continuing** (slot
+budget). Also run the rung-2 probe: patch a throwaway pod with the init command,
+`privileged: false`, `NET_ADMIN` only — if the sysctl writes succeed, flip the
+init override and `allowPrivilegedContainer: false`.
+
+Gates G3–G5 (functional + negative tests, exact procedures in
+`docs/tailscale-feasibility.md` §6): exposed Service via tailnet DNS; API login via
+`https://tailscale-operator.story-beta.ts.net` (token auth only — client certs
+cannot traverse the proxy); egress + isolation with the with/without-grant rule and
+the pod-IP-not-node-IP check (if the proxy sees the node IP: **stop**).
+
+Gate G6 (CPU soak): 1 h idle, `oc adm top node`; pass = sustained delta ≤ ~200m
+and node idle < 70%.
+
+## Static validation (repo-side, every run)
+
+```bash
+make test-tailscale   # or the target name chosen in tasks.md; bash, no cluster
+```
+
+Asserts: chart pin `1.104.7` exactly once, no vendored chart content under
+`charts/`, SCC RoleBinding subject is exactly `system:serviceaccount:tailscale:proxies`,
+staged flags match the commit under test, secret template entry present, device
+plugin digest pinned.
+
+## Rollback (G7 — ordered, drill once)
+
+1. Remove usage objects from Git **while the operator runs**; `argocd app sync
+   --prune` the owning app; wait for finalizers and `ts-*` resources to clear.
+2. Admin console: proxy devices gone; delete `tailscale-operator` device by hand.
+3. Delete leftover tailscale CRs while the operator is still up.
+4. Remove `tailscale-config`/`tailscale`/namespace entries; explicit pruned sync of
+   `minilab-prod`. CRD deletion cascades — accepted.
+5. Verify: no `ts-*` resources, no `operator-oauth`, no `*.tailscale.com` CRDs, no
+   SCC/ClusterRole/RoleBinding residue, CPU back to baseline.
+
+Deleting both Applications without this order strands devices and proxy state —
+that is not a pass.

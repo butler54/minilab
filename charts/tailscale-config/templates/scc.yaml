@@ -1,0 +1,64 @@
+# Proxy security context ladder, rung 1 (docs/tailscale-feasibility.md §4.1):
+# allowPrivilegedContainer is ONLY for the operator-embedded sysctler init
+# container (<1s, writes ip_forward in the pod netns). Rung 2 flips it to
+# false if gate G2 proves a NET_ADMIN container can write the sysctl.
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: tailscale-proxy
+allowPrivilegedContainer: true
+allowedCapabilities:
+- NET_ADMIN
+- NET_RAW
+# Proxy images have no USER; tailscaled needs root DAC for tun/netfilter.
+runAsUser:
+  type: RunAsAny
+seLinuxContext:
+  type: MustRunAs
+fsGroup:
+  type: RunAsAny
+# ProxyClass selects RuntimeDefault explicitly; an empty list would reject it.
+seccompProfiles:
+- runtime/default
+# No hostPath, no host namespaces, no groups: (a groups field would grant
+# every SA in the namespace).
+volumes:
+- configMap
+- downwardAPI
+- emptyDir
+- projected
+- secret
+---
+# No auto-created ClusterRole exists for a custom SCC on this cluster (§2.1
+# of the feasibility doc) — the pattern creates one, granted by resourceNames
+# so it cannot be widened without a reviewed change to this file.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tailscale-proxy-scc
+rules:
+- apiGroups:
+  - security.openshift.io
+  resources:
+  - securitycontextconstraints
+  resourceNames:
+  - tailscale-proxy
+  verbs:
+  - use
+---
+# Exactly ONE subject: the static SA the operator puts on all per-Service
+# proxy pods (deploy/manifests/proxy.yaml at 1.104.7). The operator SA, the
+# device-plugin SA and 'default' are deliberately not granted.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tailscale-proxy-scc
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tailscale-proxy-scc
+subjects:
+- kind: ServiceAccount
+  name: proxies
+  namespace: {{ .Release.Namespace }}
