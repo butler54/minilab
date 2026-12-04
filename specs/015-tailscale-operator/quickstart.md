@@ -108,3 +108,41 @@ plugin digest pinned.
 
 Deleting both Applications without this order strands devices and proxy state —
 that is not a pass.
+
+## Run log
+
+### 2026-12-04 — commit A deployed, G1 + G4-positive PASS
+
+- **Deploy (T012)**: commit A merged to `main` (9857f46), auto-synced by
+  `minilab-prod`. Both child Applications `tailscale` + `tailscale-config`
+  Synced/Healthy. Parent `minilab-prod` Degraded = pre-existing
+  `rhbk-operator` Subscription (since 2026-11-14), unrelated.
+- **G1 (T013) PASS**: operator pod Running (1/1); admitted under
+  `openshift.io/scc: restricted-v2` (OCP 5.0 default restricted profile —
+  same no-grant outcome the doc predicted for restricted-v3), non-root UID
+  1000920000, all caps dropped; `operator-oauth` Secret synced from Vault
+  (ExternalSecret SecretSynced); `proxyclasses.tailscale.com` CRD
+  Established=True; `oc auth can-i use scc/tailscale-proxy
+  --as=system:serviceaccount:tailscale:operator` → no; operator log:
+  tsnet auth OK, `API server proxy in noauth mode is listening on :443`.
+- **Incident (resolved)**: first login joined the WRONG tailnet
+  (`tailf4c4b.ts.net`) — the OAuth client had been generated while the
+  admin console was switched to that tailnet. Fix: new OAuth client +
+  policy in `story-beta.ts.net`, Vault re-seeded (forced ExternalSecret
+  sync via `reconcile.external-secrets.io/forced-sync` annotation),
+  deleted the operator's tsnet state Secret `operator` + rollout
+  restart — fresh registration into story-beta (NodeID n3WS7XBoHD21CNTRL
+  superseded; device `tailscale-operator`, `tag:k8s-operator`,
+  100.97.248.118). Stray device deleted from tailf4c4b by owner.
+- **Policy syntax corrections (live-learned)**: grants `ip` uses COLON
+  syntax (`tcp:443`, `*`), not the ACL-style slash form — the slash form
+  fails console validation ("port range tcp/443: invalid first
+  integer"). Feasibility doc §4.3 fixed accordingly (a77cd1f).
+- **G4 positive (T015) PASS**: from tailnet client (Mac,
+  `butler54@github`):
+  `oc login --server=https://tailscale-operator.story-beta.ts.net --token=<kube:admin>`
+  → `oc whoami` = kube:admin; `oc get nodes` = sno v1.36.5. TLS verified
+  against the tailnet-issued cert (no --insecure). WireGuard path direct
+  via the SNO LAN IP (disco ping 1ms).
+- **Pending**: G4 negative tests (T016) — grant-toggle with/without test
+  on `tcp:443`; then commit B (T017–T023).
