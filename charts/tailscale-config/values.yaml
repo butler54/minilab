@@ -13,10 +13,10 @@ oauth:
 # both false (operator + secret + SCC only); commit B flips them on after
 # gate G1 passes. The SCC grant is inert while no proxy pod exists.
 proxyClass:
-  enabled: false
+  enabled: true
 
 devicePlugin:
-  enabled: false
+  enabled: true
   # No semver tags upstream — pin by sha tag + index digest (research.md R4).
   image:
     repository: docker.io/squat/generic-device-plugin

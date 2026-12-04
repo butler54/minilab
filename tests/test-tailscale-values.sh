@@ -10,13 +10,15 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 #   c) charts/tailscale-config: SCC subject is EXACTLY the proxies SA,
 #      caps/volume allow-list, ExternalSecret key mapping
 #   d) no vendored upstream chart content
-#   e) staged flags match $STAGE (A: both false — commit A; B: both true +
-#      device-plugin digest pin — commit B)
-STAGE="${STAGE:-A}" python3 - "$root" <<'EOF'
+#   e) staged flags are self-consistent with the rendered chart: the commit
+#      stage is DERIVED from charts/tailscale-config/values.yaml (both false
+#      = commit A; both true = commit B); $STAGE optionally pins the expected
+#      stage and fails on mismatch
+STAGE="${STAGE:-auto}" python3 - "$root" <<'EOF'
 import os, sys, yaml
 
 root = sys.argv[1]
-stage = os.environ.get("STAGE", "A")
+stage = os.environ.get("STAGE", "auto")
 fail = []
 
 def chk(cond, msg):
@@ -61,8 +63,24 @@ chk(pc.get("image", {}).get("repository") == "ghcr.io/tailscale/tailscale", "pro
 chk(pc.get("defaultProxyClass") == "openshift", "proxyConfig.defaultProxyClass must be 'openshift' (pattern-owned ProxyClass)")
 chk(ov.get("apiServerProxyConfig", {}).get("mode") == "noauth", "apiServerProxyConfig.mode must be noauth (credential-transparent proxy)")
 
-# --- c) pattern chart (rendered like test-dex-values.sh) ------------------
+# --- stage derivation (from the committed flags) ---------------------------
 cv = yaml.safe_load(open(f"{root}/charts/tailscale-config/values.yaml"))
+pe = (cv.get("proxyClass") or {}).get("enabled")
+de = (cv.get("devicePlugin") or {}).get("enabled")
+chk(pe is not None and de is not None, "proxyClass.enabled and devicePlugin.enabled must both be set")
+chk(pe == de, "staging flags must move together (mixed state is not a valid commit stage)")
+derived = "B" if pe else "A"
+if stage == "auto":
+    stage = derived
+else:
+    chk(stage == derived,
+        f"STAGE={stage} pinned but values.yaml encodes stage {derived} (flags must match the commit being validated)")
+
+# --- c) pattern chart (rendered like test-dex-values.sh) ------------------
+for tpl in ("proxyclass.yaml", "device-plugin.yaml", "netpol.yaml"):
+    chk(os.path.isfile(f"{root}/charts/tailscale-config/templates/{tpl}"),
+        f"charts/tailscale-config/templates/{tpl} must exist (commit B templates)")
+
 import subprocess
 cmd = ["helm", "template", "tailscale-config", os.path.join(root, "charts", "tailscale-config"),
        "--namespace", "tailscale"]
@@ -78,20 +96,57 @@ by_kind = {}
 for d in docs:
     by_kind.setdefault(d["kind"], []).append(d)
 
-scc_obj = (by_kind.get("SecurityContextConstraints") or [{}])[0]
-chk(scc_obj.get("metadata", {}).get("name") == "tailscale-proxy", "SCC name must be tailscale-proxy")
-chk(sorted(scc_obj.get("allowedCapabilities") or []) == ["NET_ADMIN", "NET_RAW"],
+if stage == "A":
+    chk("ProxyClass" not in by_kind, "STAGE=A: ProxyClass must NOT render (commit A — gated off)")
+    chk("DaemonSet" not in by_kind, "STAGE=A: device-plugin DaemonSet must NOT render (commit A — gated off)")
+else:
+    pcs = by_kind.get("ProxyClass") or []
+    chk(len(pcs) == 1 and pcs[0]["metadata"]["name"] == "openshift",
+        "STAGE=B: exactly one ProxyClass named 'openshift' must render")
+    if pcs:
+        ts = (((pcs[0].get("spec") or {}).get("statefulSet") or {}).get("pod") or {}).get("tailscaleContainer") or {}
+        scx = ts.get("securityContext") or {}
+        chk(sorted(scx.get("capabilities", {}).get("add") or []) == ["NET_ADMIN", "NET_RAW"],
+            "ProxyClass must add exactly [NET_ADMIN, NET_RAW]")
+        chk(scx.get("capabilities", {}).get("drop") == ["ALL"], "ProxyClass must drop ALL caps")
+        chk(scx.get("allowPrivilegeEscalation") is False, "ProxyClass must set allowPrivilegeEscalation false")
+        chk(scx.get("seccompProfile", {}).get("type") == "RuntimeDefault", "ProxyClass must set RuntimeDefault seccomp")
+        chk((ts.get("resources") or {}).get("limits", {}).get("squat.ai/tun") == "1",
+            "ProxyClass must limit squat.ai/tun to 1 (device slot)")
+        chk("privileged" not in scx, "ProxyClass main container must NOT be privileged")
+
+    dss = by_kind.get("DaemonSet") or []
+    chk(len(dss) == 1, "STAGE=B: exactly one device-plugin DaemonSet must render")
+    if dss:
+        c = dss[0]["spec"]["template"]["spec"]["containers"][0]
+        chk("sha256:6fd8023741b24c0302a97153605ff77f4d55535a4b5a8b0c8502b208e8310525" in c.get("image", ""),
+            "device plugin image must carry the pinned index digest")
+        chk("--domain=squat.ai" in c.get("args", []), "device plugin must run with --domain=squat.ai (not the devic.es default)")
+        chk(any('"count":4' in a for a in c.get("args", [])), "device plugin tun group count must be 4")
+        chk(c.get("securityContext", {}).get("capabilities", {}).get("drop") == ["ALL"],
+            "device plugin container must drop ALL caps")
+    dsc = by_kind.get("SecurityContextConstraints") or []
+    dp_scc = [s for s in dsc if s["metadata"]["name"] == "tailscale-device-plugin"]
+    chk(len(dp_scc) == 1, "STAGE=B: SCC tailscale-device-plugin must render")
+    if dp_scc:
+        chk(dp_scc[0].get("allowPrivilegedContainer") is False, "device-plugin SCC must NOT allow privileged containers")
+        chk("hostPath" in (dp_scc[0].get("volumes") or []), "device-plugin SCC must allow hostPath volumes")
+
+scc_obj = [s for s in by_kind.get("SecurityContextConstraints") or [] if s["metadata"]["name"] == "tailscale-proxy"]
+chk(len(scc_obj) == 1, "SCC tailscale-proxy must render in both stages")
+scc_obj = scc_obj[0] if scc_obj else {}
+chk(scc_obj.get("allowedCapabilities") and sorted(scc_obj.get("allowedCapabilities")) == ["NET_ADMIN", "NET_RAW"],
     "SCC allowedCapabilities must be exactly [NET_ADMIN, NET_RAW]")
 chk("hostPath" not in (scc_obj.get("volumes") or []), "SCC volumes must NOT include hostPath")
 chk(scc_obj.get("seccompProfiles") == ["runtime/default"], "SCC seccompProfiles must be [runtime/default]")
 
-role = (by_kind.get("ClusterRole") or [{}])[0]
-rules = role.get("rules") or []
+roles = [r for r in by_kind.get("ClusterRole") or [] if r["metadata"]["name"] == "tailscale-proxy-scc"]
+rules = roles[0].get("rules") or [] if roles else []
 chk(len(rules) == 1 and rules[0].get("resourceNames") == ["tailscale-proxy"] and rules[0].get("verbs") == ["use"],
     "ClusterRole must grant exactly 'use' on SCC tailscale-proxy by resourceNames")
 
-rbs = by_kind.get("RoleBinding") or []
-chk(len(rbs) == 1, "exactly one RoleBinding must render (SCC grant)")
+rbs = [r for r in by_kind.get("RoleBinding") or [] if r["metadata"]["name"] == "tailscale-proxy-scc"]
+chk(len(rbs) == 1, "RoleBinding tailscale-proxy-scc must render in both stages")
 if rbs:
     subjects = rbs[0].get("subjects") or []
     chk(len(subjects) == 1 and subjects[0].get("kind") == "ServiceAccount"
@@ -116,12 +171,6 @@ for dirpath, dirnames, filenames in os.walk(f"{root}/charts"):
     chk(not any(f.endswith(".tgz") for f in filenames), f"no packaged chart archives under {dirpath} (specs/007 FR-001)")
 
 # --- e) staged flags ------------------------------------------------------
-pe = (cv.get("proxyClass") or {}).get("enabled")
-de = (cv.get("devicePlugin") or {}).get("enabled")
-if stage == "A":
-    chk(pe is False and de is False, "STAGE=A: proxyClass.enabled and devicePlugin.enabled must both be false (commit A)")
-else:
-    chk(pe is True and de is True, "STAGE=B: proxyClass.enabled and devicePlugin.enabled must both be true (commit B)")
 dp = cv.get("devicePlugin") or {}
 chk(dp.get("image", {}).get("digest", "").startswith("sha256:"),
     "devicePlugin.image.digest must be pinned (docker.io only, no semver tags — research.md R4)")
