@@ -6,10 +6,12 @@
 #   make validate-openshell-live        (requires oc access + DNS to cluster)
 #
 # 013 Commit B (2026-12-26): the gateway issuer is dex. Keycloak-era probes
-# are replaced: dex MUST advertise the device flow (the CLI's only working
-# login path — its browser flow binds an ephemeral localhost redirect dex
-# staticClients cannot express) and MUST reject unregistered localhost
-# redirect_uris (strictness gate).
+# are replaced. openshell-cli is a public client with an EMPTY redirect list
+# (dex public-client semantics): dex MUST advertise the device flow and accept
+# RFC 8252 loopback callbacks (CLI browser + device flows both work — T010
+# live-learned). Final redirect validation fires after the GitHub leg, so
+# non-registered URIs cannot be probed anonymously; those rejections are
+# evidenced in dex logs + source (see NOTE below).
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 GATEWAY_NAME="${OPENSHELL_GATEWAY_NAME:-minilab}"
@@ -81,12 +83,11 @@ case "$RL_REL" in
   302|303|200) echo "PASS: dex accepts the relative device-callback redirect_uri" ;;
   *) fail+=("dex rejected /device/callback (HTTP $RL_REL) — device flow broken") ;;
 esac
-GW_CODE=$(curl -s -o /dev/null -w "%{http_code}" --get "https://${DEX_HOST}/auth" \
-  --data-urlencode response_type=code --data-urlencode client_id=openshell-cli \
-  --data-urlencode "redirect_uri=https://${GW_HOST}/callback" \
-  --data-urlencode scope=openid -d "code_challenge=$CC" -d "code_challenge_method=S256")
-[ "$GW_CODE" = "400" ] && echo "PASS: dex rejects non-registered https redirect (strictness gate)" \
-  || fail+=("dex accepted non-registered https redirect (HTTP $GW_CODE) — expected 400")
+# NOTE: a non-registered https redirect_uri cannot be probed anonymously —
+# dex's 302 only forwards to the connector; final validation fires after the
+# GitHub leg (observed live 2026-12-26: "unregistered redirect_uri" 400s in
+# dex logs, requests 6fb52388/b3f7d36f). Source: server/authflow/request.go
+# validateRedirectURI (public + empty list → loopback + device callback only).
 
 # --- 5. TLS: publicly-trusted chain on both hosts, h2 on the gateway
 for h in "$DEX_HOST" "$GW_HOST"; do

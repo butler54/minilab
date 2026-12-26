@@ -65,6 +65,12 @@ server:
     # CLI note: `openshell gateway login minilab` must use the DEVICE flow
     # (OPENSHELL_NO_BROWSER=1) — the browser flow binds an ephemeral
     # localhost redirect dex staticClients cannot express (T010 evidence).
+    # UPDATE (T010 live-learned): with the EMPTY redirectURIs list the CLI
+    # BROWSER flow also works (dex allows RFC 8252 loopback for public
+    # clients); device flow remains the headless path. CLI registration MUST
+    # request the `groups` scope or the token carries no team groups and the
+    # gateway denies everything (live-learned): register with
+    # --oidc-scopes "openid profile email offline_access groups".
     issuer: https://dex.tokyo-brunch.com
     audience: openshell-cli
     rolesClaim: groups

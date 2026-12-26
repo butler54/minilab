@@ -46,3 +46,55 @@ Only if C1–C3 all green: commit removal of `rh-keycloak`/`openshell-keycloak-c
 ## G8 — Commit D (hygiene+close)
 
 Retire vault record `secret/data/hub/openshell-github-oauth` references (and record itself once nothing reads it ✍); update `docs/openshell-demo-opencode.md` (new login topology, dex gates, teams-as-roles, browser flow primary; device flow gone); zero-residual sweep (C6); evidence log closure table; close spec.
+
+---
+
+## Runlog 2026-12-26 — Commit B executed (T009/T010 PASS, Path A not needed)
+
+**Commits** (direct to `main`, 013 delivery model): `e3f0e8b` (Commit A: dex
+replicaCount 0→1), `38337e2` (Commit B: gateway issuer cutover + tests),
+`c03b76c` + `6669fc5` (live-learned dex fixes, see below).
+
+**C2 evidence (gateway cutover):**
+- Live `openshell-config`: `issuer=https://dex.tokyo-brunch.com`,
+  `roles_claim=groups`, `user_role=tempest-concorde:openshell-users`,
+  `admin_role=tempest-concorde:openshell-admins`.
+- Gateway pod restarted once to load the ConfigMap (chart has no config
+  checksums — recorded imperative), came back Running/Ready.
+- `openshell status -g minilab`: Connected / **Authenticated (OIDC)**.
+- `openshell sandbox list -g minilab` (user role) OK; `openshell gateway
+  info -g minilab` (admin role) OK — both team roles carried through.
+- Token: `iss=https://dex.tokyo-brunch.com`, `aud=openshell-cli`,
+  `groups=[tempest-concorde:openshell-admins tempest-concorde:openshell-users]`,
+  refresh token present, ~9h access-token life (V4: vs KC's ~50-min churn).
+- Gateway logs: `JWKS keys loaded count=2` (dex keys), OCSF
+  `AUTH:LOGON ALLOWED user:github` on GetGatewayInfo.
+
+**Live-learned fixes (all in Git + test-asserted):**
+1. **Dex public-client redirect semantics** (the V1 risk, resolved): dex
+   submits the device flow's redirect_uri as the RELATIVE `/device/callback`,
+   and `validateRedirectURI` accepts it only for a public client with NO
+   registered redirects. First attempt registered
+   `https://dex.tokyo-brunch.com/device/callback` → exact-match-only mode →
+   "Unregistered redirect_uri" AFTER GitHub auth succeeded. Fix: `redirectURIs: []`
+   on `openshell-cli` — which ALSO re-enables RFC 8252 loopback callbacks, so
+   the CLI browser flow works directly (the original wildcard-localhost fear
+   never materialized). The speculative gateway-callback entry was removed
+   (CLI binds localhost; the gateway hosts no OAuth callback — source-verified
+   against openshell CLI `auth.rs`/`oidc_auth.rs`).
+2. **The `groups` scope is mandatory**: first successful login authenticated
+   but was denied everywhere — dex only queries GitHub teams (read:org) and
+   attaches the org:team groups when the client requests the `groups` scope.
+   CLI registration now: `--oidc-scopes "openid profile email offline_access
+   groups"` (client-side metadata; noted in the gateway values comment).
+
+**C1/C3 evidence:** dex strictness observed live — dex 400 "Unregistered
+redirect_uri" on the pre-fix device attempts (logs 10:26/10:39), and the
+anonymous probe suite in `tests/test-openshell-auth-smoke.sh` PASSes
+(discovery/JWKS/device-flow liveness/loopback+device-callback acceptance/
+token shape/anonymous-RPC denial). Org gate: dex `login successful` line
+carries the team groups (deny path per C1's 2026-10-14 org-flip evidence —
+same connector config, unchanged).
+
+**Remaining:** T011 soak verdict, T012 freshness sample, G7/G8 (KC
+decommission + hygiene) — gated on C3 GREEN.
