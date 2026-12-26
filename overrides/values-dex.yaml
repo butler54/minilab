@@ -5,8 +5,12 @@
 # Inert at Commit A: nothing references dex until the Commit B cutover flips
 # gateway server.oidc.issuer (overrides/values-openshell-gateway.yaml).
 
-# scaled to 0 2026-11-20 to free ~500m CPU on sno (90% requested) for the hermes cluster deployment; dex is inert until the spec 013 gateway cutover (R3) — restore replicaCount at cutover
-replicaCount: 0
+# 013 Commit A (2026-12-26): restored from replicaCount 0 (scaled down
+# 2026-11-20 for hermes capacity) as the T009 gateway-cutover precondition —
+# dex must be Running BEFORE the issuer flip or all gateway logins break.
+# No resources block: the namespace LimitRange floors requests at 200m/1Gi;
+# usage gets measured live and pinned in the Commit-B pass if warranted.
+replicaCount: 1
 
 https:
   # Pod serves the ACME cert itself (passthrough Route + Certificate in
