@@ -93,17 +93,22 @@ for m in mappers:
 chk('"openshell-admin"' not in json.dumps(mappers),
     "openshell-admin must never appear in IdP mapper config (manual grant only)")
 
-# --- gateway-side OIDC consistency (cross-file)
+# --- gateway-side OIDC consistency (cross-file; 013 Commit B: issuer is dex)
 gw = yaml.safe_load(open(os.path.join(root, "overrides/values-openshell-gateway.yaml")))
 oidc = gw["server"]["oidc"]
-krname = realm["realm"]
-kchost = kc["keycloak"]["ingress"]["hostname"]
-chk(oidc["issuer"] == f"https://{kchost}/realms/{krname}",
-    f"gateway oidc.issuer must equal https://{kchost}/realms/{krname}")
+chk(oidc["issuer"].startswith("https://dex."),
+    f"gateway oidc.issuer must point at dex (013 Commit B), got {oidc['issuer']!r}")
+dx = yaml.safe_load(open(os.path.join(root, "overrides/values-dex.yaml")))
+chk(oidc["issuer"] == dx["config"]["issuer"],
+    "gateway oidc.issuer must equal dex config issuer")
 chk(oidc.get("audience") == "openshell-cli",
-    "gateway oidc.audience must equal openshell-cli (mapper included.client.audience)")
-chk(oidc.get("adminRole") in role_names, f"gateway oidc.adminRole {oidc.get('adminRole')!r} not a realm role")
-chk(oidc.get("userRole") in role_names, f"gateway oidc.userRole {oidc.get('userRole')!r} not a realm role")
+    "gateway oidc.audience must equal openshell-cli (dex staticClient id)")
+chk(oidc.get("rolesClaim") == "groups",
+    "gateway oidc.rolesClaim must be groups (dex github connector org:team)")
+chk(oidc.get("adminRole") == "tempest-concorde:openshell-admins",
+    f"gateway oidc.adminRole must be the dex group tempest-concorde:openshell-admins, got {oidc.get('adminRole')!r}")
+chk(oidc.get("userRole") == "tempest-concorde:openshell-users",
+    f"gateway oidc.userRole must be the dex group tempest-concorde:openshell-users, got {oidc.get('userRole')!r}")
 
 if fail:
     for f in fail:

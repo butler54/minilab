@@ -57,13 +57,19 @@ server:
       enabled: true
       workloadApiSocketPath: /spiffe-workload-api/spire-agent.sock
   oidc:
-    # Keycloak (rh-keycloak app, keycloak-system ns), GitHub social login.
-    # Publicly-trusted ACME cert on the IdP → no caConfigMapName needed.
-    issuer: https://keycloak.tokyo-brunch.com/realms/openshell
+    # Dex org-gated OIDC issuer (feature 013 Commit B, 2026-12-26): GitHub
+    # login restricted to org tempest-concorde teams openshell-users/admins;
+    # groups claim carries "tempest-concorde:<team-slug>" (dex github
+    # connector, teamNameField: slug). Publicly-trusted ACME cert on the IdP
+    # → no caConfigMapName needed. Keycloak decommission follows the C3 gate.
+    # CLI note: `openshell gateway login minilab` must use the DEVICE flow
+    # (OPENSHELL_NO_BROWSER=1) — the browser flow binds an ephemeral
+    # localhost redirect dex staticClients cannot express (T010 evidence).
+    issuer: https://dex.tokyo-brunch.com
     audience: openshell-cli
-    rolesClaim: realm_access.roles
-    adminRole: openshell-admin
-    userRole: openshell-user
+    rolesClaim: groups
+    adminRole: tempest-concorde:openshell-admins
+    userRole: tempest-concorde:openshell-users
   tls:
     # Bearer-only OIDC listeners: CLI users hold no client certs.
     enableMtls: false

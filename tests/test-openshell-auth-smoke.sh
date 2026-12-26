@@ -1,26 +1,27 @@
 #!/usr/bin/env bash
-# Live-auth smoke test for the OpenShell OIDC chain (Keycloak + GitHub IdP).
+# Live-auth smoke test for the OpenShell OIDC chain (dex + github org gate).
 # Hostnames/issuer are derived from the repo values files, so drift between
 # Git state and this test fails loudly.
 #
 #   make validate-openshell-live        (requires oc access + DNS to cluster)
 #
-# Contains one redirect_uri acceptance probe (flipped from XFAIL 2026-11-20:
-# the "RHBK 26.6 bug" was a config-shape issue — mid-URI port wildcards are
-# not supported; trailing ':*' wildcards are. Fixed in values-keycloak.yaml).
+# 013 Commit B (2026-12-26): the gateway issuer is dex. Keycloak-era probes
+# are replaced: dex MUST advertise the device flow (the CLI's only working
+# login path — its browser flow binds an ephemeral localhost redirect dex
+# staticClients cannot express) and MUST reject unregistered localhost
+# redirect_uris (strictness gate).
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 GATEWAY_NAME="${OPENSHELL_GATEWAY_NAME:-minilab}"
 
-read -r KC_HOST KC_REALM GW_HOST ISSUER AUDIENCE USER_ROLE < <(python3 - "$root" <<'EOF'
+read -r DEX_HOST ISSUER GW_HOST AUDIENCE USER_ROLE ADMIN_ROLE < <(python3 - "$root" <<'EOF'
 import sys, yaml
 root = sys.argv[1]
-kc = yaml.safe_load(open(f"{root}/overrides/values-keycloak.yaml"))
+dx = yaml.safe_load(open(f"{root}/overrides/values-dex.yaml"))
 gw = yaml.safe_load(open(f"{root}/overrides/values-openshell-gateway.yaml"))
-realm = kc["keycloak"]["realms"][0]["realm"]
-host = kc["keycloak"]["ingress"]["hostname"]
 oidc = gw["server"]["oidc"]
-print(host, realm, gw["openshiftRoute"]["host"], oidc["issuer"], oidc["audience"], oidc["userRole"])
+print(dx["config"]["issuer"].split("//", 1)[1], oidc["issuer"],
+      gw["openshiftRoute"]["host"], oidc["audience"], oidc["userRole"], oidc["adminRole"])
 EOF
 ) || { echo "failed to derive config from values files"; exit 1; }
 
@@ -29,29 +30,26 @@ chk() { # chk <condition-result-0/1> <message>
   if [ "$1" -ne 0 ]; then fail+=("$2"); fi
 }
 
-expect_issuer="https://${KC_HOST}/realms/${KC_REALM}"
-[ "$ISSUER" = "$expect_issuer" ] || fail+=("gateway oidc.issuer ($ISSUER) != derived $expect_issuer")
-
-# --- 1. discovery
-DISC=$(curl -fsS --max-time 10 "https://${KC_HOST}/realms/${KC_REALM}/.well-known/openid-configuration") \
-  || fail+=("discovery endpoint unreachable")
+# --- 1. discovery (dex)
+DISC=$(curl -fsS --max-time 10 "https://${DEX_HOST}/.well-known/openid-configuration") \
+  || fail+=("dex discovery endpoint unreachable")
 if [ -n "${DISC:-}" ]; then
-  python3 - "$DISC" "$expect_issuer" <<'EOF' || fail+=("discovery doc issuer/device-endpoint assertion failed")
+  python3 - "$DISC" "$ISSUER" <<'EOF' || fail+=("discovery doc issuer/device-endpoint assertion failed")
 import sys, json
 d = json.loads(sys.argv[1])
 assert d["issuer"] == sys.argv[2], f"issuer {d['issuer']} != {sys.argv[2]}"
-assert "device_authorization_endpoint" in d, "device_authorization_endpoint not advertised"
-assert "urn:ietf:params:oauth:grant-type:device_code" in d["grant_types_supported"], "device_code grant missing"
+assert "device_authorization_endpoint" in d, "device_authorization_endpoint not advertised (CLI device flow would break)"
+assert d.get("authorization_endpoint", "").startswith(sys.argv[2]), "authorization_endpoint not on the issuer origin"
 EOF
 fi
 
 # --- 2. JWKS
-JWKS_N=$(curl -fsS --max-time 10 "https://${KC_HOST}/realms/${KC_REALM}/protocol/openid-connect/certs" | python3 -c "import sys,json;print(len(json.load(sys.stdin)['keys']))" 2>/dev/null || echo 0)
+JWKS_N=$(curl -fsS --max-time 10 "https://${DEX_HOST}/keys" | python3 -c "import sys,json;print(len(json.load(sys.stdin)['keys']))" 2>/dev/null || echo 0)
 [ "$JWKS_N" -ge 1 ] || fail+=("JWKS endpoint returned no keys")
 
-# --- 3. device-flow HTTP liveness (anonymous; proves the only working login path stays alive)
+# --- 3. device-flow HTTP liveness (anonymous; the ONLY working CLI login path)
 CC=$(python3 -c "import hashlib,base64;print(base64.urlsafe_b64encode(hashlib.sha256(b'regression-probe').digest()).decode().rstrip('='))")
-DEV=$(curl -fsS --max-time 10 -X POST "https://${KC_HOST}/realms/${KC_REALM}/protocol/openid-connect/auth/device" \
+DEV=$(curl -fsS --max-time 10 -X POST "https://${DEX_HOST}/device/code" \
       -d "client_id=openshell-cli" -d "scope=openid" -d "code_challenge=$CC" -d "code_challenge_method=S256" 2>/dev/null) \
   || fail+=("device authorization POST failed")
 if [ -n "${DEV:-}" ]; then
@@ -63,21 +61,26 @@ for k in ("device_code", "user_code", "verification_uri"):
 EOF
 fi
 
-# --- 4. redirect_uri acceptance (browser-flow gate; flipped from XFAIL 2026-11-20)
-CODE=$(curl -s -o /dev/null -w "%{http_code}" --get "https://${KC_HOST}/realms/${KC_REALM}/protocol/openid-connect/auth" \
+# --- 4. redirect_uri strictness (inverted from the KC probe):
+# dex must REJECT an unregistered loopback redirect (CLI browser flow is
+# intentionally not registrable) and ACCEPT the registered gateway callback.
+RL_CODE=$(curl -s -o /dev/null -w "%{http_code}" --get "https://${DEX_HOST}/auth" \
   --data-urlencode response_type=code --data-urlencode client_id=openshell-cli \
   --data-urlencode "redirect_uri=http://localhost:54321/callback" \
   --data-urlencode scope=openid -d "code_challenge=$CC" -d "code_challenge_method=S256")
-if [ "$CODE" = "200" ]; then
-  echo "PASS: authorize endpoint accepts loopback redirect_uri (browser flow live)"
-else
-  echo "FAIL: authorize endpoint rejects redirect_uri (HTTP $CODE) — browser login broken again?"
-  echo "      check live client redirectUris vs overrides/values-keycloak.yaml (trailing ':*' form)"
-  fail+=("redirect_uri probe rejected (HTTP $CODE)")
-fi
+[ "$RL_CODE" = "400" ] && echo "PASS: dex rejects unregistered loopback redirect_uri (strictness gate)" \
+  || fail+=("dex accepted/rejected loopback redirect with HTTP $RL_CODE (expected 400)")
+GW_CODE=$(curl -s -o /dev/null -w "%{http_code}" --get "https://${DEX_HOST}/auth" \
+  --data-urlencode response_type=code --data-urlencode client_id=openshell-cli \
+  --data-urlencode "redirect_uri=https://${GW_HOST}/callback" \
+  --data-urlencode scope=openid -d "code_challenge=$CC" -d "code_challenge_method=S256")
+case "$GW_CODE" in
+  302|303|200) echo "PASS: dex accepts the registered gateway callback redirect (HTTP $GW_CODE)" ;;
+  *) fail+=("dex rejected the registered gateway callback redirect (HTTP $GW_CODE) — web login broken?") ;;
+esac
 
 # --- 5. TLS: publicly-trusted chain on both hosts, h2 on the gateway
-for h in "$KC_HOST" "$GW_HOST"; do
+for h in "$DEX_HOST" "$GW_HOST"; do
   ISS=$(echo | openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)
   echo "$ISS" | grep -q "Let's Encrypt" || fail+=("$h cert issuer not Let's Encrypt: ${ISS:-none}")
 done
@@ -96,7 +99,7 @@ esac
 # --- 7. stored-token shape (skip gracefully when not logged in)
 TOK_FILE="$HOME/.config/openshell/gateways/${GATEWAY_NAME}/oidc_token.json"
 if [ -f "$TOK_FILE" ]; then
-  python3 - "$TOK_FILE" "$expect_issuer" "$AUDIENCE" "$USER_ROLE" <<'EOF' || fail+=("stored token shape assertion failed (see above)")
+  python3 - "$TOK_FILE" "$ISSUER" "$AUDIENCE" "$USER_ROLE" "$ADMIN_ROLE" <<'EOF' || fail+=("stored token shape assertion failed (see above)")
 import sys, json, base64, time
 d = json.load(open(sys.argv[1]))
 p = d["access_token"].split('.')[1]; p += '=' * (-len(p) % 4)
@@ -104,12 +107,10 @@ pl = json.loads(base64.urlsafe_b64decode(p))
 assert pl["iss"] == sys.argv[2], f"iss {pl['iss']} != {sys.argv[2]}"
 aud = pl.get("aud", []); aud = [aud] if isinstance(aud, str) else aud
 assert sys.argv[3] in aud, f"aud {aud} missing {sys.argv[3]}"
-roles = pl.get("realm_access", {}).get("roles", [])
-assert sys.argv[4] in roles, f"realm_access.roles {roles} missing {sys.argv[4]} — hardcoded IdP mapper regression?"
-# openshell-admin IS allowed here (operator-granted post-first-login by design);
-# the *IdP mapper* never granting it is enforced offline in test-keycloak-realm.sh.
-if "openshell-admin" in roles:
-    print("note: token carries operator-granted openshell-admin", file=sys.stderr)
+groups = pl.get("groups", [])
+assert sys.argv[4] in groups, f"groups {groups} missing {sys.argv[4]} — org/team gate regression?"
+if sys.argv[5] in groups:
+    print("note: token carries the admin team group", file=sys.stderr)
 if pl.get("exp", 0) < time.time():
     print("warning: stored token is expired (refresh with: openshell gateway login)", file=sys.stderr)
 EOF
