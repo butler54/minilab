@@ -1,0 +1,33 @@
+{{- if .Values.devicePlugin.enabled }}
+# Host kernel-module prerequisite (reboot-persistence fix, 2026-12-26):
+# the SNO rebooted into RHCOS 9.8.20261214-1 with no boot-time load of the
+# `tun` driver — /dev/net/tun exists as a static node but open(2) returns
+# ENODEV, so every egress proxy crashloops with tstun.New: no such device
+# while the device plugin still advertises squat.ai/tun capacity.
+# /etc/modules-load.d is the OS-native boot-time module loader; MCO applies
+# it and rolls the node. Table modules are preloaded so proxies never depend
+# on on-demand module loading from inside containers (only ip_tables was
+# force-loaded by the base 00-master iptables.conf). modprobe resolves
+# dependencies (ip6_tables, nf_nat); all modules verified present on node.
+# Gated on devicePlugin.enabled so commit A (no proxies) does not touch host
+# state. MachineConfig — not NNCP — because nmstate expresses network state
+# (interfaces/routes/DNS), not kernel modules.
+apiVersion: machineconfiguration.openshift.io/v1
+kind: MachineConfig
+metadata:
+  name: 99-minilab-tailscale-modules
+  labels:
+    machineconfiguration.openshift.io/role: master
+spec:
+  config:
+    ignition:
+      version: 3.2.0
+    storage:
+      files:
+      - path: /etc/modules-load.d/tailscale.conf
+        # decimal for 0644 — YAML 1.1 would read a leading zero as octal
+        mode: 420
+        overwrite: true
+        contents:
+          source: data:text/plain;charset=utf-8;base64,{{ "tun\nip_tables\niptable_filter\niptable_nat\nip6_tables\nip6table_filter\nip6table_nat\n" | b64enc }}
+{{- end }}

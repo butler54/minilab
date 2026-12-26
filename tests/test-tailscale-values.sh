@@ -15,7 +15,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 #      = commit A; both true = commit B); $STAGE optionally pins the expected
 #      stage and fails on mismatch
 STAGE="${STAGE:-auto}" python3 - "$root" <<'EOF'
-import os, sys, yaml
+import os, sys, yaml, base64
 
 root = sys.argv[1]
 stage = os.environ.get("STAGE", "auto")
@@ -77,7 +77,7 @@ else:
         f"STAGE={stage} pinned but values.yaml encodes stage {derived} (flags must match the commit being validated)")
 
 # --- c) pattern chart (rendered like test-dex-values.sh) ------------------
-for tpl in ("proxyclass.yaml", "device-plugin.yaml", "egress.yaml"):
+for tpl in ("proxyclass.yaml", "device-plugin.yaml", "egress.yaml", "machineconfig-tun.yaml"):
     chk(os.path.isfile(f"{root}/charts/tailscale-config/templates/{tpl}"),
         f"charts/tailscale-config/templates/{tpl} must exist (commit B templates)")
 
@@ -206,6 +206,41 @@ for t in ev.get("targets") or []:
             f"netpol for {t['name']} must not restrict ports (owner decision 2026-12-04: all ports, refine later)")
         allowed = (nps[0]["spec"]["ingress"][0]["from"][0].get("namespaceSelector") or {}).get("matchLabels", {}).get("kubernetes.io/metadata.name")
         chk(allowed == t["allowedNamespace"], f"netpol for {t['name']} must allow-list only ns {t['allowedNamespace']}")
+
+# --- h) host kernel-module MachineConfig (tun reboot-persistence fix) ------
+mcs = by_kind.get("MachineConfig") or []
+if stage == "A":
+    chk(not mcs, "STAGE=A: host kernel-module MachineConfig must NOT render (devicePlugin-gated)")
+else:
+    chk(len(mcs) == 1, "STAGE=B: exactly one host kernel-module MachineConfig must render")
+    if mcs:
+        mc = mcs[0]
+        chk(mc["metadata"]["name"] == "99-minilab-tailscale-modules",
+            "MachineConfig must be named 99-minilab-tailscale-modules")
+        chk((mc["metadata"].get("labels") or {}).get("machineconfiguration.openshift.io/role") == "master",
+            "MachineConfig must target the master pool (the SNO)")
+        storage = ((mc.get("spec") or {}).get("config") or {}).get("storage") or {}
+        chk(not storage.get("directories"), "MachineConfig must not declare ignition directories (MCO irreconcilable)")
+        files = storage.get("files") or []
+        match = [f for f in files if f.get("path") == "/etc/modules-load.d/tailscale.conf"]
+        chk(len(match) == 1, "MachineConfig must write exactly one /etc/modules-load.d/tailscale.conf file")
+        if match:
+            f = match[0]
+            chk(f.get("mode") in (420, "420", 0o644, "0644"), "modules-load file mode must be 0644")
+            chk(f.get("overwrite") is True, "modules-load file must set overwrite: true")
+            src = (f.get("contents") or {}).get("source") or ""
+            chk(src.startswith("data:text/plain;charset=utf-8;base64,"),
+                "modules-load contents must be a base64 data URI")
+            mods = []
+            try:
+                mods = base64.b64decode(src.split(",", 1)[1]).decode().split()
+            except Exception:
+                pass
+            want = ["tun", "ip_tables", "iptable_filter", "iptable_nat",
+                    "ip6_tables", "ip6table_filter", "ip6table_nat"]
+            for m in want:
+                chk(m in mods, f"modules-load config must include {m}")
+            chk(all(m in want for m in mods), "modules-load config must contain only the intended modules")
 
 # --- f) secret template entry ---------------------------------------------
 tmpl = open(f"{root}/values-secret.yaml.template").read()

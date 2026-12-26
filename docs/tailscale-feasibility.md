@@ -27,7 +27,7 @@ SCC grant.
 | OCP 5.0.1 (k8s v1.36), SNO `sno`, amd64, 8 CPU | `oc get clusterversion version` → `5.0.1`; node facts per task brief |
 | `/dev/net/tun` exists on node, mode `0666` root:root (maj 10,200) | `oc debug node/sno` (ephemeral, auto-cleaned) |
 | `user.max_user_namespaces = 119671` (userns available) | same debug session; `kernel.unprivileged_userns_clone` is not a RHEL sysctl |
-| Kernel `5.14.0-687.65.1.el9_8.x86_64` (CONFIG_TUN built in — `/dev/net/tun` present) | same |
+| Kernel `5.14.0-687.65.1.el9_8.x86_64` (`tun` is a **loadable module**, not built in — `/dev/net/tun` presence alone proves nothing; corrected 2026-12-26 when a reboot left the module unloaded and proxies crashlooped with `tstun.New: no such device`) | same; `modinfo tun` → `/lib/modules/$(uname -r)/kernel/drivers/net/tun.ko.xz`, `grep ^tun /proc/modules` empty |
 | `nft`/`iptables` binaries absent from the debug *container* PATH — proxies must rely on their own image tooling (tailscale image ships iptables-legacy) | same; unverified on host chroot, not needed: DNAT happens inside the proxy pod netns |
 | Multi-source app pattern: `$patternref` git source + chart source (`repoURL: https://charts.dexidp.io`, chart, exact `targetRevision`, `valueFiles: [$patternref/...]`) | `oc get application dex -n vp-gitops -o jsonpath='{.spec.sources}'` |
 | Pattern ArgoCD can create cluster-scoped objects incl. SCCs | `oc auth can-i create securitycontextconstraints --as=system:serviceaccount:vp-gitops:vp-gitops-argocd-application-controller` → yes |

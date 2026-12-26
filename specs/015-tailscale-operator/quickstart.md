@@ -201,3 +201,36 @@ that is not a pass.
 - **Pending in G5**: (a) same-identity different-target refusal
   (with/without-grant on a second target) — needs a temporary second
   egress fixture + grant toggle; also G4 negative (T016) and G3 (T023).
+
+### 2026-12-26 — reboot regression: `tun` module missing at boot → MachineConfig fix
+
+- **Symptom**: all three egress proxies (nas-metrics, homeassistant,
+  donnager-linux) crashlooping ~1800 restarts since the node rebooted
+  2026-12-18 07:24 into RHCOS 9.8.20261214-1 / kernel 5.14.0-687.75.1.
+  `tstun.New("tailscale0"): no such device` in every proxy log.
+- **Root cause**: `tun` is a loadable kernel module and nothing loads it at
+  boot (`/etc/modules-load.d/` only had the base `iptables.conf` loading
+  `ip_tables`). `/dev/net/tun` exists as a static node with no driver —
+  open(2) returns ENODEV — while the device plugin still advertises
+  `squat.ai/tun` capacity because the *path* exists. The 2026-12-04
+  "startup race" note above was the same symptom masked by a node that had
+  the module loaded from earlier activity; reboot persistence was never
+  gated. The feasibility doc's "CONFIG_TUN built in" claim was wrong
+  (corrected in docs/tailscale-feasibility.md).
+- **NNCP rejected**: nmstate/NNCP is not installed and expresses network
+  state (interfaces/routes/DNS), not kernel modules; installing an operator
+  could not fix this and violates Simplicity First.
+- **Fix (GitOps)**: `charts/tailscale-config/templates/machineconfig-tun.yaml`
+  renders `MachineConfig/99-minilab-tailscale-modules` (master pool) writing
+  `/etc/modules-load.d/tailscale.conf` with `tun` plus the legacy netfilter
+  table modules (`ip_tables`, `iptable_filter`, `iptable_nat`, `ip6_tables`,
+  `ip6table_filter`, `ip6table_nat` — only `ip_tables` was previously
+  force-loaded). Gated on `devicePlugin.enabled`; test-asserted in
+  `tests/test-tailscale-values.sh` (stage A renders none; stage B asserts
+  name/role/path/mode/module list; no `storage.directories`).
+- **Reboot gate (permanent)**: after any node reboot, verify
+  `oc debug node/sno -- chroot /host sh -c 'grep ^tun /proc/modules'`
+  BEFORE trusting proxy health; `/dev/net/tun` existing is NOT evidence
+  (static node without driver). MCO rollout applies the MachineConfig and
+  reboots the SNO; the module loads before kubelet starts.
+- **Rollout evidence**: captured below after merge.
