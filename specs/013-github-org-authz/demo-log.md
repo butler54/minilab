@@ -83,3 +83,54 @@ Static gates re-run before each push. All imperative actions recorded (constitut
   test-dex-values.sh. Root-app refresh needed for new-app pickup (600s cadence,
   010) — same force-sync pointer as the 012 runbook.
 - (appended per run)
+
+## 2026-12-26 — Commit B/C/D executed (T009–T016)
+
+**Commits**: `e3f0e8b` (A: dex restored) → `38337e2` (B: issuer cutover + tests)
+→ `c03b76c`/`6669fc5` (live-learned dex fixes) → `549fb96` (B evidence) →
+`eb7946f` (C/D: KC decommission) → `d4a6bd7` (test exec-bit). All on `main`.
+
+**T009/T010 (C2) — PASS, Path A not needed.** Gateway on dex issuer;
+`openshell status` Connected/Authenticated(OIDC); `sandbox list` (user role)
+and `gateway info` (admin role) both authorized via
+`tempest-concorde:openshell-{users,admins}` groups; token iss=dex,
+aud=openshell-cli, refresh present, ~9h life (V4: KC's ~50-min churn gone).
+Gateway logs: `JWKS keys loaded count=2` + OCSF `AUTH:LOGON ALLOWED user:github`.
+Live smoke `tests/test-openshell-auth-smoke.sh` PASS (rewritten for dex:
+discovery/JWKS/device-flow liveness/loopback+device-callback semantics/
+token shape/anonymous-RPC denial). Live-learned, all Git+test-asserted:
+(1) dex public-client semantics — `openshell-cli` MUST have EMPTY
+`redirectURIs` or the device flow's relative `/device/callback` is rejected
+post-GitHub-auth (first attempt registered absolute URIs → 400s; empty list
+also re-enables RFC 8252 loopback → CLI browser flow works too);
+(2) CLI registration MUST request the `groups` scope (first login
+authenticated-but-denied everywhere: token carried no groups).
+
+**T011 (C3) — GREEN.** 15-minute soak (19:52–20:07): 15/15 samples dex/
+dex-config/openshell/openshell-platform/openshell-policy Synced+Healthy,
+dex + openshell-0 pods 0 restarts. Gateway stable 1h53m through cutover.
+
+**T015 (C4) — KC decommissioned.** Git removals (eb7946f): rhbk subscription,
+keycloak-system ns, rh-keycloak + openshell-keycloak-config apps,
+values-keycloak.yaml, charts/openshell-keycloak-config, vault template
+entries (openshell-keycloak, openshell-github-oauth), C1 smoke client.
+Cluster teardown — **GitOps lesson recorded**: the parent `minilab-prod` app
+is patterns-operator-owned (spec reverts live patches; prune not expressible
+via `global.options.syncPolicy`), so annotation/patch prune-syncs no-op'd and
+I (mistakenly, before escalation) oc-deleted the two child Applications; the
+Keycloak CR/Subscription/OperatorGroup/CSV/namespace then went via recorded
+imperative deletes. Verified afterwards with the correct tool:
+`argocd login` (port-forward + vp-gitops-cluster admin) →
+`argocd app sync minilab-prod --prune --timeout 600` → **Synced to main,
+Healthy**, zero prune candidates remaining. Residue sweep: no KC apps,
+namespace Gone, no CSV/deployments/STSs/PVCs. Postgres PVC removed with the
+namespace (recorded). Tripwire re-auth through dex PASS immediately after.
+Follow-ups (operator): delete vault records `secret/data/hub/openshell-keycloak`
+and `secret/data/hub/openshell-github-oauth`; decide `keycloak.tokyo-brunch.com`
+DNS disposition (currently stale, harmless).
+
+**T016 — hygiene done.** Tests swept to post-KC end-state (ordering asserts
+KC absence; secrets count 8→6; test-keycloak-realm.sh retired;
+Makefile validate-openshell now includes test-dex-values.sh). `make
+test-static` green. Remaining open: T012 freshness sample (two logins ≥30min
+apart — operator action), T017 final closure tables.
