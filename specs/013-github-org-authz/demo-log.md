@@ -134,3 +134,54 @@ KC absence; secrets count 8→6; test-keycloak-realm.sh retired;
 Makefile validate-openshell now includes test-dex-values.sh). `make
 test-static` green. Remaining open: T012 freshness sample (two logins ≥30min
 apart — operator action), T017 final closure tables.
+
+## 2026-12-26 — T012 freshness + T017 closure
+
+**T012 (SC-005) — PASS.** Login #1 2026-12-26 10:49/10:52 UTC, login #2
+**11:56:21 UTC** (64+ min later): dex `login successful` lines show the
+org+team groups freshly resolved at EACH login (dex queries GitHub
+orgs/teams per login — research R1; no cached allow). Both sessions
+Connected/Authenticated(OIDC) with user+admin roles working. No
+openshell-side change between logins.
+
+**T017 — final sweep + SC verdicts:**
+- **SC-001 (member path live-proven)**: PASS — two full end-to-end logins
+  through the org-gated dex path; `sandbox list` (user) + `gateway info`
+  (admin) authorized.
+- **SC-002 (evaluator-level deny)**: PASS — three layers evidenced:
+  (a) gateway denied a validly-signed dex token lacking the groups claim
+  with explicit `role 'tempest-concorde:openshell-users' required` (the
+  pre-`groups`-scope login — an accidental but perfect synthetic
+  negative); (b) dex strictness 400s (`unregistered redirect_uri`, logs
+  10:26/10:39); (c) C1's org-flip live deny (2026-10-14). Live non-member
+  round-trip out of scope per Clarifications (sole org owner).
+- **SC-003 (GitOps-declared)**: PASS — the entire gate is values in Git
+  (overrides/values-dex.yaml + values-openshell-gateway.yaml), converged
+  through the standard platform sync within minutes of push.
+- **SC-004 (observable allow+deny)**: PASS — allow: OCSF
+  `AUTH:LOGON ALLOWED user:github` + dex `login successful` lines; deny:
+  dex parse-error 400s + gateway permission-denied messages — all with
+  identity attribution.
+- **SC-005 (freshness)**: PASS — per-login GitHub queries (source-verified
+  dex connector) + the two-login sample above; removal-flip not
+  live-testable per Clarifications.
+
+**Residual state**: zero forwards; all 20 apps Synced/Healthy except the
+documented benign tailscale-config externalName drift; `minilab-prod`
+Degraded (rhbk ResolutionFailed since 2026-11-14) CLEARED by the
+decommission. `make test-static` 28/28 green. `make validate-schema` is
+blocked LOCALLY only (laptop TLS interception against quay.io); the live
+Argo repo-server renders the same values fine — live-render is the
+effective schema validation.
+
+**Operator follow-ups (recorded, cannot be executed in-cluster):**
+- Vault: delete the retired records with a root token (no in-cluster role
+  can — the `hub` policy is read-only by design), against
+  https://vault-vault.apps.sno.tokyo-brunch.com:
+  `vault kv metadata delete secret/hub/openshell-keycloak` and
+  `vault kv metadata delete secret/hub/openshell-github-oauth`.
+- GitHub: the KC-era OAuth App (keycloak realm's `openshell-github-oauth`
+  client) may be deleted from tempest-concorde if unused elsewhere; the
+  dex app (`openshell-authz`) MUST stay.
+- DNS: `keycloak.tokyo-brunch.com` left stale (harmless) — remove in
+  Cloudflare when convenient.

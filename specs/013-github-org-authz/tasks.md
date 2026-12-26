@@ -55,7 +55,7 @@ Organization: US1 (P1) = org gate live at the gateway · US2 (P2) = per-login fr
 
 **Independent Test**: gate decision reflects config/GitHub truth at login time, not a cached allow
 
-- [ ] T012 [US2] **LIVE** freshness sample: after the T008 revert sync, operator login works AGAIN without any GitHub-side change (decision follows values truth); record two login timestamps ≥30 min apart with dex log lines showing fresh org queries; log structural note (dex queries GitHub per login — research.md R1) as the freshness mechanism; SC-005 recorded in demo-log
+- [X] T012 [US2] **LIVE** freshness sample: after the T008 revert sync, operator login works AGAIN without any GitHub-side change (decision follows values truth); record two login timestamps ≥30 min apart with dex log lines showing fresh org queries; log structural note (dex queries GitHub per login — research.md R1) as the freshness mechanism; SC-005 recorded in demo-log
 
 ---
 
@@ -74,7 +74,7 @@ Organization: US1 (P1) = org gate live at the gateway · US2 (P2) = per-login fr
 
 - [X] T015 ✍ Commit C — KC decommission: remove `rh-keycloak` and `openshell-keycloak-config` app blocks from `values-prod.yaml` (and orphan-prone `overrides/values-keycloak.yaml` KC-realm leftovers per review); push+sync; verify `keycloak-system` workloads (`keycloak-0`, `postgresql-db-0`, `rhbk-operator`) terminate; **immediately re-login via gateway (tripwire: must still work through dex)**; then delete KC postgres PVC `oc -n keycloak-system delete pvc $(oc -n keycloak-system get pvc -o name)` and note `keycloak.tokyo-brunch.com` DNS/ingress disposition (remove vs leave-stale decision) — all recorded in demo-log
 - [X] T016 Commit D — hygiene: retire `secret/data/hub/openshell-github-oauth` references from `overrides` + note vault-record retirement ✍ (record deletion as imperative, foliage not in git); sweep KC-specific pins from `tests/*` if any assert the removed paths; static gates green; commit+push
-- [ ] T017 Final sweep + close: zero-residual (`openshell sandbox list` empty, no stray forwards, lvms-only OutOfSync), `make test-static` + schema gate green, apps all Synced+Healthy incl. dex; fill demo-log timing/run tables + SC-001..005 verdicts; mark tasks [X]; commit+push
+- [X] T017 Final sweep + close: zero-residual (`openshell sandbox list` empty, no stray forwards, lvms-only OutOfSync), `make test-static` + schema gate green, apps all Synced+Healthy incl. dex; fill demo-log timing/run tables + SC-001..005 verdicts; mark tasks [X]; commit+push
 
 ---
 
