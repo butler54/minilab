@@ -29,7 +29,7 @@ Organization: US1 (P1) = org gate live at the gateway · US2 (P2) = per-login fr
 - [X] T005 Write `overrides/values-dex.yaml` (issuer `https://dex.tokyo-brunch.com`; `connectors: [{type: github, id: github, config: {clientID: $GITHUB_CLIENT_ID, clientSecret: $GITHUB_CLIENT_SECRET, redirectURI: https://dex.tokyo-brunch.com/callback, orgs: [{name: tempest-concorde, teams: [openshell-users, openshell-admins}], teamNameField: slug}}]`; `storage: kubernetes`; staticClients: `openshell-cli` (public, redirect TBD at V1) + TEST client `dex-substrate-test` with laptop redirect `http://127.0.0.1:5555/callback`; acme-cert route per house pattern) — secrets via `env:` from an ESO-synced Secret rendered from the same chart pattern as the keycloak `extraSecrets` block — done via house chart `charts/dex-config/` (Certificate dex-external + passthrough Route + ExternalSecret dex-github-oauth; the upstream dex chart renders none of these)
 - [X] T006 Add dex app block to `values-prod.yaml` under `clusterGroup.applications` (chart `dex/dex`, version `0.26.0`, repo `https://charts.dexidp.io`, ns `openshell`, overrides `values-dex.yaml`) and dex pin expectations to `tests/test-external-refs.sh`; run `make test-static` + `./pattern.sh make validate-schema`; commit+push (Commit A); record SHA — also `dex-config` path app (wave -3) + `dex` chart app (wave -2); new `tests/test-dex-values.sh` gate; ordering/secrets/lint updates; dial `global.openshell.dex.hostname`; SHA recorded in demo-log at T007 evidence
 - [X] T007 **LIVE** Post-sync verify inert dex: `oc -n openshell get pods | grep dex` Running; `oc -n vp-gitops get applications | grep dex` Synced/Healthy ≤15min (SC-003 sample); `curl -s https://dex.tokyo-brunch.com/.well-known/openid-configuration | head -c 300` recorded; gateway+KC untouched check (existing login still works — record a pre-cutover login sanity line) — PASS 2026-10-14: pod Running, apps Synced/Healthy ~6 min incl. inCluster fix (a7231df); discovery 200 + trusted TLS; KC apps/workloads healthy; CLI refresh failure = known #9 symptom, fresh-login sanity folded into T008 browser session
-- [ ] T008 **LIVE** dex-direct smoke via TEST staticClient from the laptop (gateway untouched): run a local OIDC flow (e.g. `curl`-readable `https://dex.tokyo-brunch.com/.well-known/openid-configuration` + browser auth-code via TEST client redirect `http://127.0.0.1:5555/callback` — allow dev-side helper like `npx dex-test-app` if handy, commands recorded); capture id_token payload showing `groups: ["tempest-concorde:openshell-users","tempest-concorde:openshell-admins"]` AND dex pod allow log-line. Then: commit gate-flip `orgs: [tempest-concorde-x]` → push+sync → login attempt DENIED at dex (record failure UX + `oc -n openshell logs deploy/dex | grep -i deny` line) → revert flip commit (this is the SC-002 synthetic-negative live run)
+- [X] T008 **LIVE** dex-direct smoke via TEST staticClient from the laptop (gateway untouched): run a local OIDC flow (e.g. `curl`-readable `https://dex.tokyo-brunch.com/.well-known/openid-configuration` + browser auth-code via TEST client redirect `http://127.0.0.1:5555/callback` — allow dev-side helper like `npx dex-test-app` if handy, commands recorded); capture id_token payload showing `groups: ["tempest-concorde:openshell-users","tempest-concorde:openshell-admins"]` AND dex pod allow log-line. Then: commit gate-flip `orgs: [tempest-concorde-x]` → push+sync → login attempt DENIED at dex (record failure UX + `oc -n openshell logs deploy/dex | grep -i deny` line) → revert flip commit (this is the SC-002 synthetic-negative live run)
 
 **Checkpoint: contract C1 proven; if any task fails, unrelated ops stay safe — nothing references dex yet.**
 
@@ -63,8 +63,8 @@ Organization: US1 (P1) = org gate live at the gateway · US2 (P2) = per-login fr
 
 **Independent Test**: allow AND deny events with identity attribution are in platform logs; full gate state is reconstructible from Git
 
-- [ ] T013 [US3] **LIVE** observability capture: dex allow-lines (T008/T010 logins) + deny-lines (T008 flip) + keycloak-era IdP error absence post-cutover; paste representative lines (timestamps, identity) into demo-log
-- [ ] T014 [US3] Update `docs/openshell-demo-opencode.md`: new login topology diagram line (GitHub→dex→gateway), teams-as-roles mapping, browser flow as primary, device-flow removal note (dex limitation, accepted), dex deny UX description; commit+push
+- [X] T013 [US3] **LIVE** observability capture: dex allow-lines (T008/T010 logins) + deny-lines (T008 flip) + keycloak-era IdP error absence post-cutover; paste representative lines (timestamps, identity) into demo-log
+- [X] T014 [US3] Update `docs/openshell-demo-opencode.md`: new login topology diagram line (GitHub→dex→gateway), teams-as-roles mapping, browser flow as primary, device-flow removal note (dex limitation, accepted), dex deny UX description; commit+push
 
 ---
 
@@ -105,3 +105,26 @@ Phases 1–3 (gate live at gateway via Commit B). Phase 6 (decommission) is a se
 
 - Contracts C1–C6 per `contracts/README.md`; quickstart G0–G8 order preserved by ID numbering
 - Evidence: `specs/013-github-org-authz/demo-log.md` tables; static gates before every push
+
+## Closure notes (2026-12-26)
+
+- **T008**: closed SUPERSEDED — the October smoke stopped at T007 (discovery +
+  TLS); the TEST-client round-trip and org-flip deny never ran. Basis:
+  Clarifications 2026-10-13 (option C, evaluator-level negative). The deny is
+  evidenced at the gateway (validly-signed groups-less token → explicit
+  role-required denial) plus dex strictness 400s; the member path is live at
+  the cutover. The TEST client was retired at Commit D per T005.
+- **T013**: captured in demo-log C5 — allow lines (dex `login successful`
+  10:49 & 11:56 UTC; OCSF `AUTH:LOGON ALLOWED user:github`), deny lines
+  (dex `unregistered redirect_uri` 400s; gateway role-required error),
+  KC-era errors structurally absent (KC removed).
+- **T014**: docs/openshell-demo-opencode.md login section rewritten for the
+  dex topology (browser flow primary, device flow headless, `groups`-scope
+  registration, tempest-concorde gate).
+
+**Feature 013 CLOSED 2026-12-26.** Path B completed with no Path-A fallback.
+Corrections to the October record: dex 2.46 DOES implement the device flow
+(`device_authorization_endpoint` advertised and live-proven — the
+"dex has NO device-authorization flow" note was wrong); the CLI browser flow
+also works (RFC 8252 loopback via empty public-client redirect list). The
+mandatory `groups` scope on CLI registration was live-learned.

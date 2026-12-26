@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-13
 
-**Status**: Draft
+**Status**: Implemented (closed 2026-12-26 — org gate live via dex, Keycloak decommissioned; evidence in demo-log.md)
 
 **Input**: "Configure authorization to openshell via github to be a specific set of users / groups. By members of tempest-concorde is the target. If not I can create a team under this org."
 
@@ -107,3 +107,35 @@ As the operator, I want the restriction configured declaratively (GitOps, review
 - Any one-time GitHub-side prerequisites (OAuth scope consent, team creation) are small-and-recorded exceptions to "everything via Git" (GitHub-side objects are not cluster resources).
 - The operator is currently the org `tempest-concorde`'s ONLY member and owner (probed 2026-10-13); the deny-path proof is bounded to a synthetic negative evaluation (no live non-member round-trip) unless a second GitHub test identity is added later.
 - The openshell apps staying synced/healthy through the change is part of FR-007's no-regression scope and is verifiable via the same live checks used in features 011/012.
+
+## Closure (2026-12-26)
+
+**End-state**: Path B completed with **no Path-A fallback**. The OpenShell
+gateway authenticates exclusively against the org-gated dex issuer
+(`https://dex.tokyo-brunch.com`, GitHub connector restricted to
+`tempest-concorde` teams `openshell-users`/`openshell-admins`, evaluated
+fresh at every login); Keycloak is fully decommissioned (apps, operator,
+namespace, PVC — zero residue). All five success criteria and all six
+contracts PASS; full evidence in `demo-log.md` and the `quickstart.md`
+runlog.
+
+**Deviations from plan (all recorded in demo-log):**
+
+- The V1 wildcard-localhost risk resolved the opposite way: with an EMPTY
+  redirect list on the public `openshell-cli` staticClient, dex accepts RFC
+  8252 loopback callbacks, so the CLI **browser flow works** — and dex 2.46
+  does implement the device flow (`device_authorization_endpoint`
+  live-proven). The October record claiming dex lacks the device flow was
+  wrong.
+- The CLI registration MUST request the `groups` scope or tokens carry no
+  team groups (first login authenticated but was denied everywhere — which
+  incidentally provided the evaluator-level deny evidence for SC-002).
+- Prune of removed clustergroup children must come from the `argocd` CLI/UI
+  (operation-level prune): the patterns-operator owns the parent
+  Application spec and reverts live patches.
+
+**Operator follow-ups (cannot be executed in-cluster):** retire vault
+records `secret/hub/openshell-keycloak` and `secret/hub/openshell-github-oauth`
+(root token required — the `hub` policy is read-only by design); optionally
+delete the KC-era GitHub OAuth App; remove the stale
+`keycloak.tokyo-brunch.com` DNS record when convenient.

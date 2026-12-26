@@ -5,7 +5,16 @@ Demonstrates a human-air-gapped AI coding agent inside a governed OpenShell sand
 ## Prerequisites (per gateway rebuild)
 
 - CLI pinned to server: `make check-openshell-cli` (0.1.3 at time of writing; upstream-tarball install path fixed in feature 012).
-- OIDC login: `OPENSHELL_NO_BROWSER=1 openshell gateway login minilab`, verify `Status: Connected` + `Authenticated`.
+- OIDC login (013 Commit B, 2026-12-26 — GitHub → dex org gate → gateway;
+  Keycloak decommissioned): `openshell gateway login minilab` (browser flow
+  is primary — a browser window opens automatically) or
+  `OPENSHELL_NO_BROWSER=1 openshell gateway login minilab` for the dex device
+  flow when headless. Registration MUST carry the `groups` scope (live-learned):
+  `openshell gateway add https://openshell.tokyo-brunch.com --name minilab
+  --oidc-issuer https://dex.tokyo-brunch.com --oidc-scopes "openid profile
+  email offline_access groups"`. Verify `Status: Connected` +
+  `Authenticated (OIDC)`; access is restricted to tempest-concorde
+  teams openshell-users/admins, evaluated fresh per login.
 - Matilda profile + provider on cluster gateway:
   - `openshell profile describe matilda` or import `deploy/openshell/profiles/matilda.yaml --global`
   - `openshell provider list | grep matilda` or `MATILDA_API_KEY=$(...) openshell provider create --name matilda --type matilda --global-profile --credential MATILDA_API_KEY` (source the key from `secret/data/hub/openshell-matilda`)
