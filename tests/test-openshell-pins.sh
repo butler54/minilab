@@ -31,7 +31,7 @@ for sr in scan_roots:
 
 # 2. Feature charts' ExternalChartRefs: exact versions (no ranges/floats).
 prod = yaml.safe_load(open(os.path.join(root, "values-prod.yaml")))["clusterGroup"]
-for key in ("openshell", "cert-manager", "ztwim", "rh-keycloak"):
+for key in ("openshell", "cert-manager", "ztwim", "dex"):
     app = prod.get("applications", {}).get(key, {})
     v = str(app.get("chartVersion", ""))
     if not (re.fullmatch(r"\d+\.\d+\.\d+", v) or re.fullmatch(r"v\d+\.\d+\.\d+", v)):

@@ -48,13 +48,11 @@ chk(cfg.get("enablePasswordDB") is False, "enablePasswordDB must be false (org-g
 chk(dv.get("https", {}).get("enabled") is True, "https.enabled must be true (pod serves the ACME cert, passthrough Route)")
 
 sc = {c.get("id"): c for c in cfg.get("staticClients", [])}
-chk(sc.get("openshell-cli", {}).get("public") is True, "staticClient openshell-cli must exist and be public")
-chk(sc.get("dex-substrate-test", {}).get("redirectURIs") == ["http://127.0.0.1:5555/callback"],
-    "staticClient dex-substrate-test must redirect to http://127.0.0.1:5555/callback (C1 smoke client)")
 cli = sc.get("openshell-cli", {})
 chk(cli.get("public") is True, "staticClient openshell-cli must be public")
 chk(not (cli.get("redirectURIs") or []),
     "staticClient openshell-cli redirectURIs MUST be empty — dex allows the device flow's relative /device/callback and RFC 8252 loopback callbacks ONLY for public clients with NO registered redirects (T010 live-learned; any entry reverts to exact-match-only and breaks the device flow)")
+chk("dex-substrate-test" not in sc, "staticClient dex-substrate-test must be retired (C1 smoke client, Commit D hygiene)")
 
 env = {e.get("name"): e for e in dv.get("envVars", [])}
 for var, key in (("GITHUB_CLIENT_ID", "github-client-id"), ("GITHUB_CLIENT_SECRET", "github-client-secret")):

@@ -21,7 +21,7 @@ for entry in seed.get("secrets", []):
     prefixes = entry.get("vaultPrefixes", [])
     if prefixes and name.startswith("openshell"):
         expected_key[name] = prefixes[0]
-assert len(expected_key) == 8, f"expected 8 openshell vault entries, got {len(expected_key)}"
+assert len(expected_key) == 6, f"expected 6 openshell vault entries (KC pair retired at 013 Commit C), got {len(expected_key)}"
 
 # (ExternalSecret template -> its openshell-<name> secret)
 expected = {
@@ -112,26 +112,8 @@ for rel, want in expected.items():
     if not found:
         fail.append(f"{rel}: ExternalSecret data for {want['vault_name']} (property {want['property']}, secretKey {want['secretKey']}) not found")
 
-# rh-keycloak: the ESO wiring lives in the external rhbk chart, but the vault
-# paths are pinned by OUR overrides/values-keycloak.yaml — drift-check them
-# against the seed template prefixes.
-kc = yaml.safe_load(open(os.path.join(root, "overrides/values-keycloak.yaml")))
-kcv = kc.get("keycloak", {})
-kc_prefix = expected_key.get("openshell-keycloak")
-kc_path = f"secret/data/{kc_prefix}/openshell-keycloak"
-for section in ("adminUser", "postgresqlDb"):
-    k = kcv.get(section, {}).get("passwordVaultKey", "")
-    if k != kc_path:
-        fail.append(f"keycloak.{section}.passwordVaultKey {k!r} != derived path {kc_path!r}")
-for es in (kcv.get("extraSecrets") or []):
-    for d in es.get("data", []):
-        k = d.get("remoteRef", {}).get("key", "")
-        gh_path = f"secret/data/{expected_key.get('openshell-github-oauth')}/openshell-github-oauth"
-        if k != gh_path:
-            fail.append(f"keycloak extraSecrets remoteRef {k!r} != derived path {gh_path!r}")
-    secret_names = {d.get("secretKey") for d in es.get("data", [])}
-    if "github_client_id" not in secret_names or "github_client_secret" not in secret_names:
-        fail.append("keycloak.github oauth ExternalSecret must sync client-id AND client-secret")
+# Keycloak vault-drift checks retired at 013 Commit C (2026-12-26) — the
+# rhbk chart, values-keycloak.yaml and its vault records are gone.
 
 # dex (013): the chart must sync BOTH github keys (id + secret) — the dex
 # deployment env wiring fails closed if either is missing.

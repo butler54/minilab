@@ -51,7 +51,7 @@ Sandbox deletion is idempotent (`openshell sandbox delete <name>`; exit-0 when a
 
 ## Troubleshooting
 
-- **`Token is not active`** (refresh-token race): re-login. Token lifespan is realm-level `3600s` since 2026-09-27 (values-keycloak.yaml). Session death ~50 min observed 2026-10-13; root-cause + config knobs tracked in minilab#9.
+- **`Token is not active`** (refresh-token race): re-login. HISTORICAL (Keycloak era, retired at 013 Commit C 2026-12-26): KC tokens died ~50 min (minilab#9). With dex (013 Commit B) access tokens live ~9h with refresh rotation; re-login remains the remedy for a dead session.
 - **slow API/API-lag or watcher errors on gateway**: gateway pod restart (`oc -n openshift get pod -o name | grep kube`, then `oc -n openshell delete pod openshell-0`) — API server CPU recovers (watch-loop pattern, restart clears it).
 - **`sandbox not found` at policy set**: create RPC slow at first image pull; run-demo retries internally.
 - **Image pull latency**: first `ghcr.io/butler54/openshell-sandbox:latest` pull is multi-GB heavyweight (gcloud/Go/torch) — expect minutes on cold node; cached after.

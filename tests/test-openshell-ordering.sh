@@ -3,8 +3,9 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 # Asserts the sync-wave ordering from specs/006-openshell-gitops-install/plan.md
-# plus the rh-keycloak chain added for OIDC and the dex chain (013, Path B):
-#   cert-manager-config -7 < cert-manager -6 < ztwim -4 < openshell-platform -3 < dex-config -3 < openshell-keycloak-config -3 < rh-keycloak -2 < dex -2 < openshell 0 < openshell-policy +1 < openshell-demo +2
+# plus the dex chain (013, Path B; Keycloak decommissioned at Commit C
+# 2026-12-26 — rh-keycloak/openshell-keycloak-config removed):
+#   cert-manager-config -7 < cert-manager -6 < ztwim -4 < openshell-platform -3 < dex-config -3 < dex -2 < openshell 0 < openshell-policy +1 < openshell-demo +2
 # agent-sandbox was removed from the wave chain when it switched from the
 # upstream helm application to the downstream OLM subscription (OLM owns the
 # CRD lifecycle; Subscriptions are applied by the clustergroup before app
@@ -29,8 +30,6 @@ expected_order = [
     "ztwim",
     "openshell-platform",
     "dex-config",
-    "openshell-keycloak-config",
-    "rh-keycloak",
     "dex",
     "openshell",
     "openshell-policy",
@@ -45,8 +44,6 @@ if present:
 required_pairs = [
     ("openshell-platform", "openshell"),  # SCC+quota+KEK before gateway
     ("cert-manager-config", "cert-manager"),  # cloudflare Secret before issuers
-    ("openshell-keycloak-config", "rh-keycloak"),  # IdP TLS cert before Keycloak
-    ("rh-keycloak", "openshell"),         # IdP must exist before OIDC gateway
     ("cert-manager", "openshell"),        # external cert issuer before gateway
     ("dex-config", "dex"),                # IdP TLS cert + OAuth Secret before dex (013)
     ("dex", "openshell"),                 # issuer before the Commit B gateway cutover (013)
@@ -57,13 +54,15 @@ for a, b in required_pairs:
 
 # Subscriptions for the operator-backed components must exist.
 sub_map = prod.get("subscriptions", {})
-if isinstance(sub_map, dict) and "rhbk" not in sub_map:
-    fail.append("subscriptions.rhbk (rhbk-operator) missing — rh-keycloak needs RHBK operator")
+if isinstance(sub_map, dict) and "rhbk" in sub_map:
+    fail.append("subscriptions.rhbk present — Keycloak was decommissioned at 013 Commit C")
 if isinstance(sub_map, dict) and "agent-sandbox" not in sub_map:
     fail.append("subscriptions.agent-sandbox (Red Hat build, agent-sandbox-operator) missing — openshell needs the agents.x-k8s.io CRDs")
 nsmap = prod.get("namespaces", {})
-if "keycloak-system" not in nsmap:
-    fail.append("namespaces.keycloak-system missing")
+if "keycloak-system" in nsmap:
+    fail.append("namespaces.keycloak-system present — Keycloak was decommissioned at 013 Commit C")
+if "rh-keycloak" in apps or "openshell-keycloak-config" in apps:
+    fail.append("KC apps present — Keycloak was decommissioned at 013 Commit C")
 
 if fail:
     for f in fail:

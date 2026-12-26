@@ -6,7 +6,8 @@ metadata:
   namespace: openshell
   annotations:
     # Secret must exist before the dex deployment's env refs resolve
-    # (openshell-keycloak-config wave pattern).
+    # (former openshell-keycloak-config wave pattern; chart retired at
+    # 013 Commit C).
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   refreshInterval: {{ .Values.githubOauth.refreshInterval }}

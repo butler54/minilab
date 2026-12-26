@@ -57,26 +57,19 @@ config:
   staticClients:
   - id: openshell-cli
     name: OpenShell CLI
-    # Public native client. redirectURIs MUST stay EMPTY (live-learned
-    # 2026-12-26, T010): dex validates the device flow's RELATIVE
-    # redirect_uri=/device/callback only when a public client registers NO
-    # redirect URIs (any entry — including a gateway callback — flips dex to
-    # exact-match-only and the device flow dies with "Unregistered
-    # redirect_uri" after GitHub auth). Empty list = device flow allowed AND
-    # RFC 8252 loopback callbacks (CLI browser flow) allowed. The earlier
-    # https://openshell.tokyo-brunch.com/callback entry was speculative and
-    # never exercised — the CLI binds localhost, and the gateway hosts no
-    # OAuth callback (source-verified against openshell CLI auth.rs).
+    # Public native client (live-learned 2026-12-26, T010): dex validates
+    # the device flow's RELATIVE redirect_uri=/device/callback only when a
+    # public client registers NO redirect URIs (any entry — including a
+    # gateway callback — flips dex to exact-match-only and the device flow
+    # dies with "Unregistered redirect_uri" after GitHub auth). Empty list =
+    # device flow allowed AND RFC 8252 loopback callbacks (CLI browser flow)
+    # allowed. The earlier https://openshell.tokyo-brunch.com/callback entry
+    # was speculative and never exercised — the CLI binds localhost, and the
+    # gateway hosts no OAuth callback (source-verified against openshell CLI
+    # auth.rs). The C1 smoke client (dex-substrate-test) was retired at
+    # Commit D hygiene per T005.
     public: true
     redirectURIs: []
-  - id: dex-substrate-test
-    name: Dex smoke TEST client (laptop browser flow)
-    # Throwaway client for the C1 dex-direct smoke (quickstart G4) — the
-    # gateway is untouched at that stage; remove at Commit D hygiene if
-    # still present.
-    public: true
-    redirectURIs:
-    - http://127.0.0.1:5555/callback
   # No local passwords: org-gated GitHub is the sole login path (FR-002).
   enablePasswordDB: false
 

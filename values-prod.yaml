@@ -37,10 +37,6 @@ clusterGroup:
     zero-trust-workload-identity-manager:
       operatorGroup: true
       targetNamespaces: []
-    keycloak-system:
-      operatorGroup: true
-      # RHBK is OwnNamespace/SingleNamespace-only (csv.installModes) — scope it.
-      targetNamespaces: [keycloak-system]
     tailscale:
       # Feature 015: k8s operator + ALL proxy pods live here (one blast
       # radius for the SCC exceptions — docs/tailscale-feasibility.md §4).
@@ -75,24 +71,6 @@ clusterGroup:
       namespace: zero-trust-workload-identity-manager
       channel: stable-v1
       installPlanApproval: Automatic
-    rhbk:
-      name: rhbk-operator
-      namespace: keycloak-system
-      channel: stable-v26.6
-      installPlanApproval: Automatic
-      # Feature 010 Area 3: Subscription spec.config.resources REPLACES the
-      # operator Deployment's entire ResourceRequirements (full-replacement,
-      # not a merge) — replicate the CSV's memory/limits while cutting the CPU
-      # request. CSV rhbk-operator.v26.6.9-opr.1 install deployments:
-      # req 300m/450Mi, lim 700m/450Mi (verified live 2026-12-03).
-      config:
-        resources:
-          requests:
-            cpu: 100m
-            memory: 450Mi
-          limits:
-            cpu: 700m
-            memory: 450Mi
     agent-sandbox:
       # Red Hat build of Agent Sandbox (downstream replacement for the upstream
       # kubernetes-sigs/agent-sandbox helm chart — see docs/openshell-fence-delete-investigation.md).
@@ -192,18 +170,6 @@ clusterGroup:
       - '/overrides/values-ztwim.yaml'
       annotations:
         argocd.argoproj.io/sync-wave: "-4"
-    rh-keycloak:
-      name: rh-keycloak
-      namespace: keycloak-system
-      project: default
-      # External VP OCI chart: Red Hat build of Keycloak + realm import.
-      # src: https://github.com/validatedpatterns/rhbk-chart (mirrors layered-zero-trust)
-      chart: rhbk
-      chartVersion: "0.1.0"
-      extraValueFiles:
-      - '/overrides/values-keycloak.yaml'
-      annotations:
-        argocd.argoproj.io/sync-wave: "-2"
     dex:
       name: dex
       namespace: openshell
@@ -219,20 +185,14 @@ clusterGroup:
       - '/overrides/values-dex.yaml'
       annotations:
         argocd.argoproj.io/sync-wave: "-2"
-    openshell-keycloak-config:
-      name: openshell-keycloak-config
-      namespace: keycloak-system
-      project: default
-      path: charts/openshell-keycloak-config
-      annotations:
-        argocd.argoproj.io/sync-wave: "-3"
     dex-config:
       name: dex-config
       namespace: openshell
       project: default
       # Feature 013 (Path B): dex platform config — ACME Certificate +
-      # passthrough Route + GitHub OAuth ExternalSecret (openshell-keycloak-config
-      # house pattern; the upstream dex chart renders none of these).
+      # passthrough Route + GitHub OAuth ExternalSecret (former
+      # openshell-keycloak-config house pattern; the upstream dex chart
+      # renders none of these).
       path: charts/dex-config
       annotations:
         argocd.argoproj.io/sync-wave: "-3"

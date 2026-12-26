@@ -33,7 +33,7 @@ validate-openshell: ## Renders and validates the OpenShell platform charts and t
 	@tests/test-openshell-ordering.sh
 	@tests/test-openshell-pins.sh
 	@tests/test-openshell-ztwim.sh
-	@tests/test-keycloak-realm.sh
+	@tests/test-dex-values.sh
 	@tests/test-external-refs.sh
 
 .PHONY: validate-tailscale
@@ -41,7 +41,7 @@ validate-tailscale: ## Validates the tailscale values/config contract (feature 0
 	@tests/test-tailscale-values.sh
 
 .PHONY: validate-openshell-live
-validate-openshell-live: check-openshell-cli ## Live-cluster auth smoke test (Keycloak OIDC + gateway); requires oc + DNS access
+validate-openshell-live: check-openshell-cli ## Live-cluster auth smoke test (dex OIDC + gateway); requires oc + DNS access
 	@tests/test-openshell-auth-smoke.sh
 
 # Capacity note: demo sandboxes floor at ~400m node CPU (namespace LimitRange

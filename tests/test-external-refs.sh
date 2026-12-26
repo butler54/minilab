@@ -53,8 +53,8 @@ expected = {
     "openshell": {"chart": "helm-chart", "repoURL": "ghcr.io/nvidia/openshell", "chartVersion": "0.1.9"},
     "cert-manager": {"chart": "ocp-certmanager", "chartVersion": "0.2.0"},
     "ztwim": {"chart": "ztwim", "chartVersion": "0.1.1"},
-    "rh-keycloak": {"chart": "rhbk", "chartVersion": "0.1.0"},
     # Feature 013 (Path B): org-gated OIDC issuer, exact pin (C6 coverage).
+    # Keycloak (rhbk chart) decommissioned at Commit C 2026-12-26.
     "dex": {"chart": "dex", "repoURL": "https://charts.dexidp.io", "chartVersion": "0.26.0"},
 }
 for key, want in expected.items():
