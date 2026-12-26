@@ -61,23 +61,32 @@ for k in ("device_code", "user_code", "verification_uri"):
 EOF
 fi
 
-# --- 4. redirect_uri strictness (inverted from the KC probe):
-# dex must REJECT an unregistered loopback redirect (CLI browser flow is
-# intentionally not registrable) and ACCEPT the registered gateway callback.
+# --- 4. redirect_uri semantics (T010 live-learned): openshell-cli is a public
+# native client with an EMPTY redirect list, so dex allows RFC 8252 loopback
+# callbacks (CLI browser flow) and the device flow's relative /device/callback,
+# and REJECTS everything else (exact-match-only once any URI is registered).
 RL_CODE=$(curl -s -o /dev/null -w "%{http_code}" --get "https://${DEX_HOST}/auth" \
   --data-urlencode response_type=code --data-urlencode client_id=openshell-cli \
   --data-urlencode "redirect_uri=http://localhost:54321/callback" \
   --data-urlencode scope=openid -d "code_challenge=$CC" -d "code_challenge_method=S256")
-[ "$RL_CODE" = "400" ] && echo "PASS: dex rejects unregistered loopback redirect_uri (strictness gate)" \
-  || fail+=("dex accepted/rejected loopback redirect with HTTP $RL_CODE (expected 400)")
+case "$RL_CODE" in
+  302|303|200) echo "PASS: dex accepts loopback redirect_uri (RFC 8252 native client)" ;;
+  *) fail+=("dex rejected loopback redirect_uri (HTTP $RL_CODE) — CLI browser flow broken") ;;
+esac
+RL_REL=$(curl -s -o /dev/null -w "%{http_code}" --get "https://${DEX_HOST}/auth" \
+  --data-urlencode response_type=code --data-urlencode client_id=openshell-cli \
+  --data-urlencode "redirect_uri=/device/callback" \
+  --data-urlencode scope=openid -d "code_challenge=$CC" -d "code_challenge_method=S256")
+case "$RL_REL" in
+  302|303|200) echo "PASS: dex accepts the relative device-callback redirect_uri" ;;
+  *) fail+=("dex rejected /device/callback (HTTP $RL_REL) — device flow broken") ;;
+esac
 GW_CODE=$(curl -s -o /dev/null -w "%{http_code}" --get "https://${DEX_HOST}/auth" \
   --data-urlencode response_type=code --data-urlencode client_id=openshell-cli \
   --data-urlencode "redirect_uri=https://${GW_HOST}/callback" \
   --data-urlencode scope=openid -d "code_challenge=$CC" -d "code_challenge_method=S256")
-case "$GW_CODE" in
-  302|303|200) echo "PASS: dex accepts the registered gateway callback redirect (HTTP $GW_CODE)" ;;
-  *) fail+=("dex rejected the registered gateway callback redirect (HTTP $GW_CODE) — web login broken?") ;;
-esac
+[ "$GW_CODE" = "400" ] && echo "PASS: dex rejects non-registered https redirect (strictness gate)" \
+  || fail+=("dex accepted non-registered https redirect (HTTP $GW_CODE) — expected 400")
 
 # --- 5. TLS: publicly-trusted chain on both hosts, h2 on the gateway
 for h in "$DEX_HOST" "$GW_HOST"; do

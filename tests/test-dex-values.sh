@@ -52,10 +52,9 @@ chk(sc.get("openshell-cli", {}).get("public") is True, "staticClient openshell-c
 chk(sc.get("dex-substrate-test", {}).get("redirectURIs") == ["http://127.0.0.1:5555/callback"],
     "staticClient dex-substrate-test must redirect to http://127.0.0.1:5555/callback (C1 smoke client)")
 cli = sc.get("openshell-cli", {})
-chk("https://dex.tokyo-brunch.com/device/callback" in (cli.get("redirectURIs") or []),
-    "staticClient openshell-cli must register the dex device-flow callback /device/callback (T010 live-learned)")
-chk(f"https://openshell.tokyo-brunch.com/callback" in (cli.get("redirectURIs") or []),
-    "staticClient openshell-cli must register the gateway web callback")
+chk(cli.get("public") is True, "staticClient openshell-cli must be public")
+chk(not (cli.get("redirectURIs") or []),
+    "staticClient openshell-cli redirectURIs MUST be empty — dex allows the device flow's relative /device/callback and RFC 8252 loopback callbacks ONLY for public clients with NO registered redirects (T010 live-learned; any entry reverts to exact-match-only and breaks the device flow)")
 
 env = {e.get("name"): e for e in dv.get("envVars", [])}
 for var, key in (("GITHUB_CLIENT_ID", "github-client-id"), ("GITHUB_CLIENT_SECRET", "github-client-secret")):
