@@ -51,6 +51,11 @@ sc = {c.get("id"): c for c in cfg.get("staticClients", [])}
 chk(sc.get("openshell-cli", {}).get("public") is True, "staticClient openshell-cli must exist and be public")
 chk(sc.get("dex-substrate-test", {}).get("redirectURIs") == ["http://127.0.0.1:5555/callback"],
     "staticClient dex-substrate-test must redirect to http://127.0.0.1:5555/callback (C1 smoke client)")
+cli = sc.get("openshell-cli", {})
+chk("https://dex.tokyo-brunch.com/device/callback" in (cli.get("redirectURIs") or []),
+    "staticClient openshell-cli must register the dex device-flow callback /device/callback (T010 live-learned)")
+chk(f"https://openshell.tokyo-brunch.com/callback" in (cli.get("redirectURIs") or []),
+    "staticClient openshell-cli must register the gateway web callback")
 
 env = {e.get("name"): e for e in dv.get("envVars", [])}
 for var, key in (("GITHUB_CLIENT_ID", "github-client-id"), ("GITHUB_CLIENT_SECRET", "github-client-secret")):

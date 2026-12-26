@@ -64,6 +64,11 @@ config:
     public: true
     redirectURIs:
     - https://openshell.tokyo-brunch.com/callback
+    # Device-flow completion callback (live-learned 2026-12-26, T010): after
+    # the user approves at /device, dex completes via /device/callback and
+    # validates it against THIS list — without it the device flow dies with
+    # "Unregistered redirect_uri" after GitHub auth succeeds.
+    - https://dex.tokyo-brunch.com/device/callback
   - id: dex-substrate-test
     name: Dex smoke TEST client (laptop browser flow)
     # Throwaway client for the C1 dex-direct smoke (quickstart G4) — the
