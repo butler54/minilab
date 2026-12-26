@@ -233,4 +233,23 @@ that is not a pass.
   BEFORE trusting proxy health; `/dev/net/tun` existing is NOT evidence
   (static node without driver). MCO rollout applies the MachineConfig and
   reboots the SNO; the module loads before kubelet starts.
-- **Rollout evidence**: captured below after merge.
+- **Rollout evidence (2026-12-26, commit `c040b2b`)**: child app
+  `tailscale-config` picked up the revision after a hard refresh annotation
+  (600s reconciliation cadence otherwise) and auto-sync created
+  `MachineConfig/99-minilab-tailscale-modules`; MCO rolled the SNO
+  (rendered-master-51dec5cd…, API outage ~5 min), node converged
+  `Updated=True/Degraded=False`. Post-boot host check: `tun` Live in
+  `/proc/modules`, all six netfilter table modules loaded,
+  `/etc/modules-load.d/tailscale.conf` present. All three proxies Running
+  with **0 restarts** (were ~1818 crashloop restarts); startup logs show
+  netfilter in nftables mode with forwarding rules installed.
+- **Egress verification**: `nas-metrics` HTTP 200 (218 KB) from a minilab
+  pod; `donnager-linux:22` connects and holds (SSH listening — ports
+  80/443/9100 refused on the remote host, a host-side service state, not
+  the proxy); `homeassistant` proxy healthy but the target device has been
+  offline 98d — remote-side, out of scope. Netpol isolation negative PASS:
+  same URL from ns `default` times out. tun pool: 3/6 slots in use,
+  device plugin healthy.
+- **Post-reboot gate result**: the MCO rollout reboot IS the persistence
+  proof — module loaded from the new modules-load.d at boot, before
+  kubelet, with no manual `modprobe` anywhere in the path.
