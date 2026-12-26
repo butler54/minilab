@@ -8,8 +8,19 @@
 # 013 Commit A (2026-12-26): restored from replicaCount 0 (scaled down
 # 2026-11-20 for hermes capacity) as the T009 gateway-cutover precondition —
 # dex must be Running BEFORE the issuer flip or all gateway logins break.
-# No resources block: the namespace LimitRange floors requests at 200m/1Gi;
-# usage gets measured live and pinned in the Commit-B pass if warranted.
+# Requests pinned to measured steady-state usage (feature-010 discipline,
+# measured 2026-12-26: 1m CPU / 22Mi idle, 5m/40Mi across a login burst;
+# the LimitRange-injected 200m/1Gi default wasted 180m/960Mi of the SNO
+# request budget). Post-closeout of 013, dex is the sole IdP — do not scale
+# it to 0 again.
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
 replicaCount: 1
 
 https:
