@@ -101,4 +101,16 @@ if helm template observability-config "$chart" -f "$values" \
   echo "invalid tailnet target name was not rejected"; exit 1
 fi
 
+# --- Feature 016 (US3): committed-overlay cadence — no per-target overrides ---
+committed=$(helm template observability-config "$chart" -f "$values" -f "$root/overrides/values-observability.yaml")
+for sc_name in tailnet-nas tailnet-homeassistant; do
+  iv=$(echo "$committed" | yq e "select(.kind == \"ScrapeConfig\" and .metadata.name == \"$sc_name\") | .spec.scrapeInterval" -)
+  [ "$iv" = '"60s"' ] || [ "$iv" = "60s" ] \
+    || { echo "committed ScrapeConfig $sc_name interval must be the overlay dial 60s, got $iv"; exit 1; }
+  echo "$committed" | yq e "select(.kind == \"ScrapeConfig\" and .metadata.name == \"$sc_name\") | .spec | has(\"scrapeTimeout\")" - | grep -qx 'false' \
+    || { echo "committed ScrapeConfig $sc_name must not override scrapeTimeout"; exit 1; }
+done
+n_sc=$(echo "$committed" | yq e 'select(.kind == "ScrapeConfig") | .metadata.name' - | grep -c '^tailnet-')
+[ "$n_sc" = "2" ] || { echo "committed overlay must render exactly 2 tailnet ScrapeConfigs, got $n_sc"; exit 1; }
+
 printf 'observability configurability validation passed\n'

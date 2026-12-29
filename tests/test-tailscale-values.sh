@@ -215,6 +215,29 @@ for t in ev.get("targets") or []:
         chk(all(p.get("namespaceSelector") for p in nps[0]["spec"]["ingress"][0]["from"]),
             f"netpol for {t['name']} peers must all be namespaceSelectors (no pod/IP peers)")
 
+# --- g.5) cross-contract pairing (feature 016, contracts §3): every committed
+# tailnetTargets entry must reference an egress target whose netpol
+# allow-list includes the monitoring stack namespace. Runtime failure mode
+# if violated: the ScrapeConfig renders but every scrape times out.
+try:
+    obs = yaml.safe_load(open(f"{root}/overrides/values-observability.yaml"))["global"]["observability"]
+    stack_ns = obs.get("stackNamespace", "minilab-observability")
+    eg_by_svc = {t["name"]: t for t in ev.get("targets") or []}
+    for tt in obs.get("tailnetTargets") or []:
+        svc = (tt.get("serviceRef") or {}).get("name")
+        ns = (tt.get("serviceRef") or {}).get("namespace")
+        chk(svc in eg_by_svc,
+            f"tailnetTarget {tt.get('name')!r} references egress service {svc!r} which has no egress target")
+        if svc in eg_by_svc:
+            chk(stack_ns in (eg_by_svc[svc].get("allowedNamespaces") or []),
+                f"tailnetTarget {tt.get('name')!r}: egress target {svc!r} must allow-list the stack namespace {stack_ns!r}")
+            chk(eg_by_svc[svc].get("namespace") == ns,
+                f"tailnetTarget {tt.get('name')!r}: serviceRef.namespace {ns!r} != egress consumer ns {eg_by_svc[svc].get('namespace')!r}")
+            chk(int(tt.get("port", 0)) in (eg_by_svc[svc].get("ports") or []),
+                f"tailnetTarget {tt.get('name')!r}: port {tt.get('port')} is not exposed by egress service {svc!r}")
+except FileNotFoundError:
+    chk(False, "overrides/values-observability.yaml missing — cannot check tailnetTargets/egress pairing")
+
 # --- h) host kernel-module MachineConfig (tun reboot-persistence fix) ------
 mcs = by_kind.get("MachineConfig") or []
 if stage == "A":
