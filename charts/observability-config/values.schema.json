@@ -166,6 +166,98 @@
               "type": "string",
               "pattern": "^[0-9]+(s|m)$",
               "description": "Scrape interval for pattern-owned targets (feature 010). Overlay pins 60s."
+            },
+            "tailnetTargets": {
+              "type": "array",
+              "description": "Remote components monitored over the tailscale egress path (feature 016). Each entry renders exactly one ScrapeConfig in the stack namespace targeting the STABLE egress service DNS name \u2014 never a ts-* statefulset name or raw tailnet IP.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "serviceRef",
+                  "scheme",
+                  "port"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                    "description": "Unique DNS-label-safe target name; suffix of the ScrapeConfig name and the default `target` label"
+                  },
+                  "serviceRef": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "namespace"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Stable egress service name (feature 015 contract)"
+                      },
+                      "namespace": {
+                        "type": "string",
+                        "description": "Consumer namespace hosting the egress service"
+                      }
+                    }
+                  },
+                  "scheme": {
+                    "type": "string",
+                    "enum": [
+                      "http",
+                      "https"
+                    ]
+                  },
+                  "port": {
+                    "type": "integer"
+                  },
+                  "metricsPath": {
+                    "type": "string",
+                    "default": "/metrics"
+                  },
+                  "tls": {
+                    "type": "object",
+                    "properties": {
+                      "serverName": {
+                        "type": "string",
+                        "description": "Tailnet FQDN the remote cert is issued for (required when scheme is https)"
+                      },
+                      "insecureSkipVerify": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Requires a recorded justification in the values comment (bounded by netpol + tailnet ACL)"
+                      }
+                    }
+                  },
+                  "labels": {
+                    "type": "object",
+                    "description": "Extra static target labels; `target` is always set to `name`"
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "scheme": {
+                          "const": "https"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "tls"
+                      ],
+                      "properties": {
+                        "tls": {
+                          "required": [
+                            "serverName"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
             }
           }
         }

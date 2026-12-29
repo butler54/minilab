@@ -42,8 +42,10 @@ spec:
   - Ingress
   ingress:
   - from:
+{{- range .allowedNamespaces }}
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: {{ .allowedNamespace }}
+          kubernetes.io/metadata.name: {{ . }}
+{{- end }}
 ---
 {{- end }}

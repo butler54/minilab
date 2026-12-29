@@ -44,16 +44,19 @@ egress:
     fqdn: nas.story-beta.ts.net
     tag: tag:k8s-nas-backup
     ports: [9100]
-    allowedNamespace: minilab
+    # Feature 016: netpol allow-list became a list — minilab is the 015
+    # consumer, minilab-observability is the monitoring stack that scrapes
+    # through the egress path.
+    allowedNamespaces: [minilab, minilab-observability]
   - name: donnager-linux
     namespace: minilab
     fqdn: donnager-linux.story-beta.ts.net
     tag: tag:k8s-donnager
     ports: [22, 80, 443, 9100]
-    allowedNamespace: minilab
+    allowedNamespaces: [minilab, minilab-observability]
   - name: homeassistant
     namespace: minilab
     fqdn: homeassistant.story-beta.ts.net
     tag: tag:k8s-homeassistant
     ports: [8123, 80, 443]
-    allowedNamespace: minilab
+    allowedNamespaces: [minilab, minilab-observability]
