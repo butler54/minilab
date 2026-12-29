@@ -32,6 +32,7 @@
 ## Notes
 
 - Validation run 2026-12-29: all 16 items pass.
+- Amended 2026-12-29 (plan-phase clarification): FR-015 added — inherited observability assumptions must be explicitly challenged before design convergence; the challenge table lives in research.md (12 assumptions, each with origin/verdict). Checklist re-validated: still 16/16.
 - "Implementation details": Prometheus, Perses, and the tailscale egress services are the deployed platform capability being extended, not implementation choices; chart mechanics (ScrapeConfig vs ServiceMonitor rendering, netpol shape) are deliberately left to `/speckit.plan`.
 - The three scope decisions from the session (skip donnager; selective opt-in is the core in-cluster requirement; alerting out of scope) are recorded in Clarifications and trace into FR-006/FR-008, FR-010/FR-013, and FR-011 respectively.
 - Live facts pinned by research on 2026-12-29: NAS exporter returns 200 (218 KB payload) and Home Assistant's Prometheus endpoint returns 200 unauthenticated over the tailnet; the egress netpol currently allows only the consumer namespace (so monitoring-namespace access is a required, explicit change); a ScrapeConfig CRD is available in the cluster for plan-level evaluation.

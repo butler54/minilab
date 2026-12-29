@@ -15,6 +15,7 @@
 - Q: What is the monitoring contract for donnager-linux (currently no metrics listener on 9100; SSH up when the host is)? → A: **Skip donnager for now** — it is excluded from this feature; the design must make adding a future target a values-only change.
 - Q: What does "monitoring of user workloads in OpenShift" mean concretely? → A: **Examine the best selective opt-in mechanism** — it must be easily selectable per workload; blanket monitoring of everything is explicitly unwanted.
 - Q: Should remote-target outages alert (the stack routes to PagerDuty)? → A: **Alerting is future work** — out of scope for this feature entirely.
+- Q (2026-12-29, plan-phase): What is the process for prior observability assumptions? → A: **Explicitly challenge them before converging on a design.** The monitoring design inherited from earlier features (static-IP external targets, the ServiceMonitor-only model, single-consumer-namespace egress policy, implicit dashboard target discovery, always-up external components) must be enumerated, challenged against live evidence, and each verdict recorded — before the design is settled.
 
 ## Scope Boundary
 
@@ -104,6 +105,7 @@ As the lab operator, I want all of this monitoring declared in Git on the existi
 - **FR-012**: The feature MUST NOT increase the monitoring stack's resource requests or add standing workloads beyond the existing stack components; scrape cadence MUST follow the existing observability dial.
 - **FR-013**: donnager-linux MUST NOT be scraped by this feature; its future addition MUST be possible via FR-010's mechanism alone.
 - **FR-014**: The security posture of the unauthenticated Home Assistant endpoint MUST be documented in the runbook, including the bounding controls (network policy namespace allow-list and tailnet access grants).
+- **FR-015**: The design MUST explicitly challenge every inherited observability assumption (from earlier features) before converging: each assumption, its origin, the challenge, and the verdict MUST be recorded in the plan's research artifact; a design may only be adopted after the affected assumptions are either upheld with evidence or superseded with rationale.
 
 ### Key Entities
 
