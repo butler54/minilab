@@ -262,10 +262,13 @@ clusterGroup:
       # spec.externalName (placeholder -> ts-*.svc) at runtime; that field is
       # operator-owned, not Git-owned. Ignoring it ends the permanent
       # OutOfSync that predated this feature (015 cosmetic-drift note).
+      # jsonPointers, not jqPath — the live Application CRD prunes jqPath
+      # (live-learned: only group/kind survived the apply).
       ignoreDifferences:
       - group: ""
         kind: Service
-        jqPath: .spec.externalName
+        jsonPointers:
+        - /spec/externalName
       annotations:
         argocd.argoproj.io/sync-wave: "-4"
   projects:
