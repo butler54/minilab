@@ -204,8 +204,16 @@ for t in ev.get("targets") or []:
             f"netpol for {t['name']} must select the proxy by parent-resource labels")
         chk("ports" not in nps[0]["spec"]["ingress"][0],
             f"netpol for {t['name']} must not restrict ports (owner decision 2026-12-04: all ports, refine later)")
-        allowed = (nps[0]["spec"]["ingress"][0]["from"][0].get("namespaceSelector") or {}).get("matchLabels", {}).get("kubernetes.io/metadata.name")
-        chk(allowed == t["allowedNamespace"], f"netpol for {t['name']} must allow-list only ns {t['allowedNamespace']}")
+        # Feature 016: explicit namespace allow-list (was a single
+        # allowedNamespace string; list since the monitoring stack scrapes
+        # through the egress path). The rendered peer set must match the
+        # values list EXACTLY — no extra peers, none missing.
+        peers = sorted((p.get("namespaceSelector") or {}).get("matchLabels", {}).get("kubernetes.io/metadata.name")
+                       for p in nps[0]["spec"]["ingress"][0]["from"])
+        chk(peers == sorted(t["allowedNamespaces"]),
+            f"netpol for {t['name']} must allow-list exactly {sorted(t['allowedNamespaces'])}, got {peers}")
+        chk(all(p.get("namespaceSelector") for p in nps[0]["spec"]["ingress"][0]["from"]),
+            f"netpol for {t['name']} peers must all be namespaceSelectors (no pod/IP peers)")
 
 # --- h) host kernel-module MachineConfig (tun reboot-persistence fix) ------
 mcs = by_kind.get("MachineConfig") or []

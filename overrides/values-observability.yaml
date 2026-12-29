@@ -7,6 +7,24 @@ global:
     storageClass: lvms-loopback
     scrapeInterval: 60s
     externalTargets: []
+    # Feature 016: remote tailnet components monitored through the 015
+    # egress services. HA's tailnet-issued LE cert expired 2026-08-23 while
+    # the device was offline (research A10) — skip-verify is bounded by the
+    # closed egress path + netpol + tailnet ACL; tighten after renewal.
+    tailnetTargets:
+    - name: nas
+      serviceRef: {name: nas-metrics, namespace: minilab}
+      scheme: http
+      port: 9100
+      metricsPath: /metrics
+    - name: homeassistant
+      serviceRef: {name: homeassistant, namespace: minilab}
+      scheme: https
+      port: 443
+      metricsPath: /api/prometheus
+      tls:
+        serverName: homeassistant.story-beta.ts.net
+        insecureSkipVerify: true
     dashboards: []
     alertRules: []
     rbac:

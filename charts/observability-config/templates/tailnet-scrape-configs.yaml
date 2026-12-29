@@ -1,0 +1,51 @@
+{{- if .Values.global.observability.enabled }}
+{{- $obs := .Values.global.observability }}
+{{- $stack := .Values.monitoringStack }}
+{{- range $target := $obs.tailnetTargets }}
+{{- $fqdn := printf "%s.%s.svc:%d" $target.serviceRef.name $target.serviceRef.namespace (int $target.port) }}
+# Feature 016: remote tailnet target — ONE ScrapeConfig per entry
+# (specs/016 contracts/tailnet-monitoring-contract.md §2). Targets the
+# STABLE egress service DNS name (015 contract): kube-dns resolves the
+# ExternalName chain to the proxy pod at scrape time; the proxy's netfilter
+# DNAT forwards to the tailnet component. NEVER a ts-* statefulset name
+# (hash-bearing, unstable) or a raw tailnet IP. The 002 externalTargets
+# static-IP Service+Endpoints+ServiceMonitor model is deliberately not bent
+# to DNS targets (research A1/A2/A4).
+apiVersion: monitoring.rhobs/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: {{ printf "tailnet-%s" $target.name }}
+  namespace: {{ $obs.stackNamespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ $stack.selectorLabel }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  staticConfigs:
+  - targets:
+    - {{ $fqdn }}
+    labels:
+      target: {{ $target.name }}
+      {{- range $k, $v := ($target.labels | default dict) }}
+      {{ $k }}: {{ $v | quote }}
+      {{- end }}
+  scheme: {{ $target.scheme }}
+  {{- with $target.metricsPath }}
+  metricsPath: {{ . }}
+  {{- end }}
+  # FR-012 / research A6: cadence rides the global observability dial —
+  # no per-target overrides.
+  scrapeInterval: {{ $obs.scrapeInterval | default "30s" | quote }}
+  {{- if eq $target.scheme "https" }}
+  tlsConfig:
+    serverName: {{ $target.tls.serverName }}
+    {{- if $target.tls.insecureSkipVerify }}
+    # Bounded posture (research A10): tailnet-issued LE cert expired while
+    # the device was offline; the closed egress path + netpol + tailnet ACL
+    # bound the endpoint. Tighten after the cert renews (runbook follow-up).
+    insecureSkipVerify: true
+    {{- end }}
+  {{- end }}
+---
+{{- end }}
+{{- end }}

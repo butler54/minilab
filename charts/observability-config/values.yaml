@@ -9,6 +9,12 @@ global:
     # Overlay pins 60s; chart default stays conservative.
     scrapeInterval: 30s
     externalTargets: []
+    # Remote components monitored over the tailscale egress path (feature 016):
+    # each entry renders ONE ScrapeConfig targeting the stable egress service
+    # DNS name — the 002 externalTargets static-IP model is deliberately NOT
+    # bent to DNS targets (specs/016 research A1/A2). Committed entries live
+    # in overrides/values-observability.yaml.
+    tailnetTargets: []
     dashboards: []
     alertRules: []
     rbac:
