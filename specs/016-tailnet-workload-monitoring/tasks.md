@@ -87,9 +87,9 @@
 
 **Independent Test**: quickstart G6 + the cross-contract and resource assertions all green after a resync.
 
-- [ ] T022 [US3] Add the cross-contract static assertion (contracts/tailnet-monitoring-contract.md §3) to `tests/test-tailscale-values.sh`: every committed `tailnetTargets[].serviceRef` in overrides/values-observability.yaml maps to an `egress.targets[]` entry whose `allowedNamespaces` includes the stack namespace (`minilab-observability`)
-- [ ] T023 [US3] Add cadence/resource assertions to `tests/test-observability-configurability.sh`: rendered ScrapeConfigs carry NO per-target `scrapeInterval` override (global dial only); then LIVE: `oc get monitoringstack minilab -n minilab-observability` resource requests unchanged vs the T001 baseline
-- [ ] T024 [US3] **LIVE G6** (quickstart G6): full `make test-static` + `./pattern.sh make validate-cluster` + `./pattern.sh make argo-healthcheck`; hard-refresh + resync both apps from Git and confirm identical state (GitOps reproducibility); record the evidence-log entries
+- [X] T022 [US3] Add the cross-contract static assertion (contracts/tailnet-monitoring-contract.md §3) to `tests/test-tailscale-values.sh`: every committed `tailnetTargets[].serviceRef` in overrides/values-observability.yaml maps to an `egress.targets[]` entry whose `allowedNamespaces` includes the stack namespace (`minilab-observability`)
+- [X] T023 [US3] Add cadence/resource assertions to `tests/test-observability-configurability.sh`: rendered ScrapeConfigs carry NO per-target `scrapeInterval` override (global dial only); then LIVE: `oc get monitoringstack minilab -n minilab-observability` resource requests unchanged vs the T001 baseline
+- [X] T024 [US3] **LIVE G6** (quickstart G6): full `make test-static` + `./pattern.sh make validate-cluster` + `./pattern.sh make argo-healthcheck`; hard-refresh + resync both apps from Git and confirm identical state (GitOps reproducibility); record the evidence-log entries
 
 **Checkpoint**: All three user stories complete and independently verified.
 
