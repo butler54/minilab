@@ -109,3 +109,27 @@ make test-static              # full suite green
   remove the justification comment (one-line values change + runbook note).
 - Alerting design for remote targets: explicitly future work (FR-011).
 - donnager-linux: add a `tailnetTargets` entry when its exporter exists.
+
+---
+
+## Runlog 2026-12-29 — feature executed (all gates)
+
+| Gate | Result | Evidence |
+|---|---|---|
+| G0 baseline | timeout from `minilab-observability` (pre-change, netpol blocked) | `CODE=000 EXIT=28` |
+| G1 deploy | both apps Synced; `tailnet-nas` + `tailnet-homeassistant` live in <1 min after refresh | `oc get scrapeconfig` |
+| G2 scrape (design-validation) | `up=1` for BOTH targets — ExternalName DNS chain resolves at scrape time; `node_os_info=1` (NAS), HA RSS 691 MB; G0 re-probe from the stack ns → **200** | Prometheus instant queries |
+| G3 dashboards | live external-components carries all 12 panels; panel queries return live data (NAS CPU 35.2%, HA uptime ~2.9 d) | PersesDashboard live object + queries |
+| G4 isolation | unauthorized ns (`default`) still blocked; homeassistant proxy outage → `up=0` for exactly one interval (10:15:03) with auto-recovery while nas stayed 1 | Prometheus range query |
+| G5 opt-in round-trip | throwaway ServiceMonitor in the labeled stack ns collected (~2 min, `up=1`); deleted → series vanish; nuance: collection stops at once, instant-query visibility is bounded by Prometheus's ~5 min lookback | fixture lifecycle |
+| G6 gates | `make test-static` 28/28; validate-cluster compatible; **argo-healthcheck ALL PASS — first time since 015** (permanent tailscale externalName OutOfSync ended via app-level `ignoreDifferences`; jqPath is CRD-pruned — jsonPointers is the working form, live-learned) | pattern gates |
+
+**US3 guarantees**: stack resources unchanged live (prometheus 100m/256Mi;
+node budget flat 63% CPU / 67% memory requests); committed ScrapeConfigs pin
+the 60s dial with no per-target overrides; cross-contract pairing
+(tailnetTarget ↔ egress allow-list) static-asserted with a negative test.
+
+**Operator follow-ups (unchanged)**: HA tailnet cert renewal → flip
+`insecureSkipVerify: false`; alerting design is future work; donnager-linux
+is a values-only entry when its exporter exists (dry-run verified: an
+availability stat renders with zero template changes).
