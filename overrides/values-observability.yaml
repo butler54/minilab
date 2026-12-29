@@ -1,3 +1,10 @@
+# Console Perses plugin: re-enabled 2026-12-29 (owner request) so the 002/016
+# dashboards are viewable at Observe -> Dashboards (Perses) behind cluster
+# OAuth. The 010-era CPU frugality disabled it; the plugin Deployment +
+# Perses server cost a little idle CPU while on — flip false to reclaim.
+uiPlugin:
+  enabled: true
+
 global:
   observability:
     enabled: true
