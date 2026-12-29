@@ -19,11 +19,31 @@ Configures the Cluster Observability Operator (COO) dashboarding and alerting fo
 | `global.observability.stackNamespace` | Namespace hosting the stack, dashboards, and alert resources |
 | `global.observability.retention` | Time-series retention for the stack (default `30d`) |
 | `global.observability.storageClass` | PVC class for stack persistence (default `lvms-loopback`) |
-| `global.observability.externalTargets` | List of external HTTP/HTTPS Prometheus exporter endpoints |
+| `global.observability.externalTargets` | List of external HTTP/HTTPS Prometheus exporter endpoints (static-IP model) |
+| `global.observability.tailnetTargets` | Remote components monitored over the tailscale egress path (feature 016): one `ScrapeConfig` per entry, targeting the **stable egress service DNS name**. Fields: `name`, `serviceRef.{name,namespace}`, `scheme`, `port`, `metricsPath` (default `/metrics`), `tls.{serverName,insecureSkipVerify}` (serverName required for https), `labels` (`target` is always set to `name`). A future target (e.g. donnager-linux) is a values-only addition — it gets an availability stat automatically. |
 | `global.observability.dashboards` | Additional `PersesDashboard` definitions (Dashboards-as-Code) |
 | `global.observability.alertRules` | Additional `PrometheusRule` definitions |
 | `global.observability.rbac.viewerGroup` / `editorGroup` | OpenShift groups granted Perses viewer/editor roles |
 | `pagerduty.*` | External-secret mapping for the PagerDuty routing key |
+
+## In-cluster workload opt-in contract (feature 016)
+
+Selective, per-workload monitoring — **nothing is collected without an explicit
+opt-in**. Both gates are required:
+
+1. **Namespace gate**: the workload's namespace is labeled
+   `monitoring.rhobs/stack: minilab` (declare the label in
+   `values-prod.yaml` → `clusterGroup.namespaces`). Currently gated:
+   `openshell`, `minilab-observability`.
+2. **Resource gate**: a ServiceMonitor (or ScrapeConfig) shipped by the
+   workload's own chart, labeled
+   `app.kubernetes.io/part-of: minilab-observability`.
+
+Reference ServiceMonitor shape and failure modes:
+`specs/016-tailnet-workload-monitoring/contracts/workload-optin-contract.md`.
+Opted-in workloads appear on the **Application Overview** dashboard's
+"Opted-in Workload Health (stack)" panel (keyed by the namespace variable)
+with no per-workload dashboard work.
 
 ## Notes
 

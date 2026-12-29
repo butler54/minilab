@@ -213,6 +213,29 @@ spec:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: sum(increase(kube_pod_container_status_restarts_total{namespace=~"$namespace"}[$interval])) by (namespace)
+      {{- /* Feature 016 (US2): generic opted-in-workload health — any workload
+             selected via the opt-in contract (contracts/workload-optin-contract.md)
+             appears here with no per-workload dashboard work. Series live in the
+             COO MonitoringStack Prometheus, so this one panel pins the stack
+             datasource explicitly, unlike the platform-backed panels above. */}}
+      optedInUp:
+        kind: Panel
+        spec:
+          display:
+            name: "Opted-in Workload Health (stack)"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: up{namespace=~"$namespace"}
     layouts:
     - kind: Grid
       spec:
@@ -239,6 +262,12 @@ spec:
           height: 6
           content:
             $ref: "#/spec/panels/appRestarts"
+        - x: 0
+          y: 12
+          width: 24
+          height: 6
+          content:
+            $ref: "#/spec/panels/optedInUp"
     duration: 1h
 ---
 apiVersion: perses.dev/v1alpha2

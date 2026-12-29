@@ -72,10 +72,10 @@
 
 ### Implementation for User Story 2
 
-- [ ] T018 [P] [US2] Extend the `application-overview` dashboard in `charts/observability-config/templates/perses-dashboards.yaml` with a generic opted-in-workload panel row keyed on the existing `namespace` variable (up + resource panels driven by that variable so any OptInContract workload appears without per-workload dashboard work). NOTE: same file as T011 — serialize or coordinate edits.
-- [ ] T019 [P] [US2] Document the opt-in contract in `charts/observability-config/README.md`: both gates (namespace `monitoring.rhobs/stack: minilab` + resource `app.kubernetes.io/part-of: minilab-observability`), the reference ServiceMonitor shape, current gated namespaces (`openshell`, `minilab-observability`), opt-in/opt-out procedures, and failure modes — from contracts/workload-optin-contract.md
-- [ ] T020 [P] [US2] Extend `tests/test-observability-dashboards.sh`: generic panels render on application-overview keyed by the namespace variable; assert the stack's selectors carry NO wildcard/blanket-include (research D5 blanket rejection, FR-006)
-- [ ] T021 [US2] **LIVE G5** (quickstart G5): opt-in round-trip — apply both gates to a throwaway ServiceMonitor (in an already-labeled namespace or label a test namespace via values-prod), verify it appears on application-overview within two intervals; remove the resource gate, verify it disappears; static gates re-run green
+- [X] T018 [P] [US2] Extend the `application-overview` dashboard in `charts/observability-config/templates/perses-dashboards.yaml` with a generic opted-in-workload panel row keyed on the existing `namespace` variable (up + resource panels driven by that variable so any OptInContract workload appears without per-workload dashboard work). NOTE: same file as T011 — serialize or coordinate edits.
+- [X] T019 [P] [US2] Document the opt-in contract in `charts/observability-config/README.md`: both gates (namespace `monitoring.rhobs/stack: minilab` + resource `app.kubernetes.io/part-of: minilab-observability`), the reference ServiceMonitor shape, current gated namespaces (`openshell`, `minilab-observability`), opt-in/opt-out procedures, and failure modes — from contracts/workload-optin-contract.md
+- [X] T020 [P] [US2] Extend `tests/test-observability-dashboards.sh`: generic panels render on application-overview keyed by the namespace variable; assert the stack's selectors carry NO wildcard/blanket-include (research D5 blanket rejection, FR-006)
+- [X] T021 [US2] **LIVE G5** (quickstart G5): opt-in round-trip — apply both gates to a throwaway ServiceMonitor (in an already-labeled namespace or label a test namespace via values-prod), verify it appears on application-overview within two intervals; remove the resource gate, verify it disappears; static gates re-run green
 
 **Checkpoint**: US1 and US2 both independently functional.
 

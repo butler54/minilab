@@ -89,4 +89,22 @@ echo "$future" | yq e '.spec.config.panels["avail-donnager-linux"].spec.queries[
 n_future=$(echo "$future" | yq e '.spec.config.panets // .spec.config.panels | keys | map(select(test("^nas|^ha")))| length' - 2>/dev/null || echo "$future" | yq e '.spec.config.panels | keys | map(select(test("^nas|^ha"))) | length' -)
 [ "$n_future" = "0" ] || { echo "future target must not add nas/ha panels, got $n_future"; exit 1; }
 
+# --- Feature 016 (US2): generic opt-in panel on application-overview ------
+app=$(echo "$tt" | yq e 'select(.kind == "PersesDashboard" and .metadata.name == "application-overview")' -)
+q=$(echo "$app" | yq e '.spec.config.panels["optedInUp"].spec.queries[0].spec.plugin.spec.query' -)
+[[ "$q" == *'namespace=~"$namespace"'* ]] \
+  || { echo "optedInUp must key on the namespace variable: $q"; exit 1; }
+echo "$app" | yq e '.spec.config.panels["optedInUp"].spec.queries[0].spec.plugin.spec.datasource.name' - | grep -qx 'minilab-stack' \
+  || { echo "optedInUp must pin the stack datasource"; exit 1; }
+n_opt=$(echo "$app" | yq e '[.spec.config.layouts[0].spec.items[].content["$ref"]] | map(. == "#/spec/panels/optedInUp") | map(select(. == true)) | length' -)
+[ "$n_opt" = "1" ] || { echo "optedInUp missing a layout item"; exit 1; }
+
+# FR-006: no blanket-include anywhere — the stack selectors must stay label-
+# matched (no wildcard/empty matchLabels on resourceSelector/namespaceSelector).
+ms=$(echo "$tt" | yq e 'select(.kind == "MonitoringStack" and .metadata.name == "minilab")' -)
+echo "$ms" | yq e '.spec.resourceSelector.matchLabels["app.kubernetes.io/part-of"]' - | grep -qx 'minilab-observability' \
+  || { echo "stack resourceSelector must stay label-matched (no blanket include)"; exit 1; }
+echo "$ms" | yq e '.spec.namespaceSelector.matchLabels["monitoring.rhobs/stack"]' - | grep -qx 'minilab' \
+  || { echo "stack namespaceSelector must stay label-matched (no blanket include)"; exit 1; }
+
 printf 'observability dashboards validation passed\n'
