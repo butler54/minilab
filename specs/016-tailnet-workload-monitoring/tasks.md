@@ -99,9 +99,9 @@
 
 **Purpose**: Documentation surface, evidence closure, and feature readiness.
 
-- [ ] T025 [P] Add the `tailnetTargets` row to the configuration-reference table in `charts/observability-config/README.md` (fields, defaults, the insecureSkipVerify justification convention, donnager as the worked future example)
-- [ ] T026 Record closure evidence in `specs/016-tailnet-workload-monitoring/`: append G0–G6 results to quickstart.md, note the operator follow-ups (HA cert renewal → flip `insecureSkipVerify: false` + remove the justification comment; alerting = future work; donnager entry when its exporter exists)
-- [ ] T027 Final sweep: `make test-static` green, spec checklist re-validated, all work committed and pushed on `main`; feature ready for closeout
+- [X] T025 [P] Add the `tailnetTargets` row to the configuration-reference table in `charts/observability-config/README.md` (fields, defaults, the insecureSkipVerify justification convention, donnager as the worked future example)
+- [X] T026 Record closure evidence in `specs/016-tailnet-workload-monitoring/`: append G0–G6 results to quickstart.md, note the operator follow-ups (HA cert renewal → flip `insecureSkipVerify: false` + remove the justification comment; alerting = future work; donnager entry when its exporter exists)
+- [X] T027 Final sweep: `make test-static` green, spec checklist re-validated, all work committed and pushed on `main`; feature ready for closeout
 
 ---
 
