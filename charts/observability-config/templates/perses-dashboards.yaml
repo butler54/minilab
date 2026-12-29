@@ -326,6 +326,160 @@ spec:
                     kind: PrometheusDatasource
                     name: {{ $ds.external.name | quote }}
                   query: sum(rate(scrape_duration_seconds[$interval])) by (job)
+{{- range $t := $obs.tailnetTargets }}
+      avail-{{ $t.name }}:
+        kind: Panel
+        spec:
+          display:
+            # Research A9: down is a NORMAL state for tailnet targets —
+            # this reads as percentage availability, never an error.
+            name: "Availability: {{ $t.name }}"
+          plugin:
+            kind: StatChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: (1 - avg_over_time(up{target="{{ $t.name }}"}[$interval])) * 100
+{{- end }}
+{{- range $t := $obs.tailnetTargets }}
+{{- if eq $t.name "nas" }}
+      nasCpu:
+        kind: Panel
+        spec:
+          display:
+            name: "NAS CPU Busy %"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: 100 - (avg by (instance) (rate(node_cpu_seconds_total{target="nas",mode="idle"}[$interval])) * 100)
+      nasMemory:
+        kind: Panel
+        spec:
+          display:
+            name: "NAS Memory Used %"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: (1 - (node_memory_MemAvailable_bytes{target="nas"} / node_memory_MemTotal_bytes{target="nas"})) * 100
+      nasDisk:
+        kind: Panel
+        spec:
+          display:
+            name: "NAS Disk I/O"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: sum by (device) (rate(node_disk_read_bytes_total{target="nas"}[$interval]) + rate(node_disk_written_bytes_total{target="nas"}[$interval]))
+      nasFilesystem:
+        kind: Panel
+        spec:
+          display:
+            name: "NAS Filesystem Used %"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: (1 - (node_filesystem_avail_bytes{target="nas",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{target="nas",fstype!~"tmpfs|overlay"})) * 100
+{{- end }}
+{{- if eq $t.name "homeassistant" }}
+      haCpu:
+        kind: Panel
+        spec:
+          display:
+            name: "HA Process CPU"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: rate(process_cpu_seconds_total{target="homeassistant"}[$interval])
+      haMemory:
+        kind: Panel
+        spec:
+          display:
+            name: "HA Resident Memory"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: process_resident_memory_bytes{target="homeassistant"}
+      haUptime:
+        kind: Panel
+        spec:
+          display:
+            name: "HA Process Uptime"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: time() - process_start_time_seconds{target="homeassistant"}
+{{- end }}
+{{- end }}
     layouts:
     - kind: Grid
       spec:
@@ -352,6 +506,62 @@ spec:
           height: 6
           content:
             $ref: "#/spec/panels/externalLatency"
+{{- range $i, $t := $obs.tailnetTargets }}
+        - x: {{ mul $i 12 }}
+          y: 12
+          width: 12
+          height: 4
+          content:
+            $ref: "#/spec/panels/avail-{{ $t.name }}"
+{{- end }}
+{{- range $t := $obs.tailnetTargets }}
+{{- if eq $t.name "nas" }}
+        - x: 0
+          y: 16
+          width: 12
+          height: 6
+          content:
+            $ref: "#/spec/panels/nasCpu"
+        - x: 12
+          y: 16
+          width: 12
+          height: 6
+          content:
+            $ref: "#/spec/panels/nasMemory"
+        - x: 0
+          y: 22
+          width: 12
+          height: 6
+          content:
+            $ref: "#/spec/panels/nasDisk"
+        - x: 12
+          y: 22
+          width: 12
+          height: 6
+          content:
+            $ref: "#/spec/panels/nasFilesystem"
+{{- end }}
+{{- if eq $t.name "homeassistant" }}
+        - x: 0
+          y: 28
+          width: 12
+          height: 6
+          content:
+            $ref: "#/spec/panels/haCpu"
+        - x: 12
+          y: 28
+          width: 12
+          height: 6
+          content:
+            $ref: "#/spec/panels/haMemory"
+        - x: 0
+          y: 34
+          width: 24
+          height: 6
+          content:
+            $ref: "#/spec/panels/haUptime"
+{{- end }}
+{{- end }}
     duration: 1h
 ---
 apiVersion: perses.dev/v1alpha2

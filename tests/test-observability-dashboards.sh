@@ -42,4 +42,51 @@ application_variable=$(echo "$rendered" | yq e 'select(.kind == "PersesDashboard
 echo "$application_variable" | yq e 'has("metricName")' - | grep -qx 'false' \
   || { echo "application namespace variable uses unsupported metricName"; exit 1; }
 
+# --- Feature 016: tailnet target panels (rendered with the committed overlay) ---
+tt=$(helm template observability-config "$chart" -f "$values" -f "$root/overrides/values-observability.yaml")
+ext=$(echo "$tt" | yq e 'select(.kind == "PersesDashboard" and .metadata.name == "external-components")' -)
+
+# Per-target availability stats for both committed entries, averaged over the
+# interval variable and filtered by the target label (research A9 semantics).
+for tgt in nas homeassistant; do
+  q=$(echo "$ext" | yq e ".spec.config.panels[\"avail-$tgt\"].spec.queries[0].spec.plugin.spec.query" -)
+  [[ "$q" == *"up{target=\"$tgt\"}"* && "$q" == *"[\$interval]"* ]] \
+    || { echo "avail-$tgt availability query wrong: $q"; exit 1; }
+done
+
+# NAS node panels + HA process panels exist and filter by the target label.
+for panel in nasCpu nasMemory nasDisk nasFilesystem; do
+  q=$(echo "$ext" | yq e ".spec.config.panels[\"$panel\"].spec.queries[0].spec.plugin.spec.query" -)
+  [[ "$q" == *'target="nas"'* ]] || { echo "$panel must filter by target=\"nas\": $q"; exit 1; }
+done
+for panel in haCpu haMemory haUptime; do
+  q=$(echo "$ext" | yq e ".spec.config.panels[\"$panel\"].spec.queries[0].spec.plugin.spec.query" -)
+  [[ "$q" == *'target="homeassistant"'* ]] || { echo "$panel must filter by target=\"homeassistant\": $q"; exit 1; }
+done
+
+# Every new panel references the stack datasource (like the 002 panels).
+n_new=$(echo "$ext" | yq e '[.spec.config.panels | to_entries[] | select(.key | test("^avail-|^nas|^ha"))] | length' -)
+n_ds=$(echo "$ext" | yq e '[.spec.config.panels | to_entries[] | select(.key | test("^avail-|^nas|^ha")) | select(.value.spec.queries[0].spec.plugin.spec.datasource.name == "minilab-stack")] | length' -)
+[ "$n_new" = "$n_ds" ] && [ "$n_new" -gt 0 ] \
+  || { echo "new panels must all use the minilab-stack datasource ($n_ds/$n_new)"; exit 1; }
+
+# Every panel has a layout item — no orphaned panels.
+n_items=$(echo "$ext" | yq e '.spec.config.layouts[0].spec.items | length' -)
+n_refs=$(echo "$ext" | yq e '[.spec.config.layouts[0].spec.items[].content["$ref"]] | length' -)
+[ "$n_items" = "$n_refs" ] || { echo "layout items missing refs"; exit 1; }
+
+# A values-only future target (donnager) gets its availability stat with NO
+# other panels — FR-010 (dry-run the quickstart's future-addition case).
+future=$(helm template observability-config "$chart" -f "$values" \
+  --set 'global.observability.tailnetTargets[0].name=donnager-linux' \
+  --set 'global.observability.tailnetTargets[0].serviceRef.name=donnager-linux' \
+  --set 'global.observability.tailnetTargets[0].serviceRef.namespace=minilab' \
+  --set 'global.observability.tailnetTargets[0].scheme=http' \
+  --set 'global.observability.tailnetTargets[0].port=9100' \
+  | yq e 'select(.kind == "PersesDashboard" and .metadata.name == "external-components")' -)
+echo "$future" | yq e '.spec.config.panels["avail-donnager-linux"].spec.queries[0].spec.plugin.spec.query' - | grep -q 'target="donnager-linux"' \
+  || { echo "future target did not get an availability stat"; exit 1; }
+n_future=$(echo "$future" | yq e '.spec.config.panets // .spec.config.panels | keys | map(select(test("^nas|^ha")))| length' - 2>/dev/null || echo "$future" | yq e '.spec.config.panels | keys | map(select(test("^nas|^ha"))) | length' -)
+[ "$n_future" = "0" ] || { echo "future target must not add nas/ha panels, got $n_future"; exit 1; }
+
 printf 'observability dashboards validation passed\n'

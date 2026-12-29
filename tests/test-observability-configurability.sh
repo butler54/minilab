@@ -39,4 +39,66 @@ if helm template observability-config "$chart" -f "$values" \
   echo "invalid dashboard name was not rejected"; exit 1
 fi
 
+# --- Feature 016: tailnetTargets → ScrapeConfig rendering -------------------
+tt_rendered=$(helm template observability-config "$chart" -f "$values" \
+  --set 'global.observability.tailnetTargets[0].name=probe' \
+  --set 'global.observability.tailnetTargets[0].serviceRef.name=nas-metrics' \
+  --set 'global.observability.tailnetTargets[0].serviceRef.namespace=minilab' \
+  --set 'global.observability.tailnetTargets[0].scheme=http' \
+  --set 'global.observability.tailnetTargets[0].port=9100' \
+  --set 'global.observability.tailnetTargets[1].name=probe-tls' \
+  --set 'global.observability.tailnetTargets[1].serviceRef.name=homeassistant' \
+  --set 'global.observability.tailnetTargets[1].serviceRef.namespace=minilab' \
+  --set 'global.observability.tailnetTargets[1].scheme=https' \
+  --set 'global.observability.tailnetTargets[1].port=443' \
+  --set 'global.observability.tailnetTargets[1].metricsPath=/api/prometheus' \
+  --set 'global.observability.tailnetTargets[1].tls.serverName=homeassistant.story-beta.ts.net' \
+  --set 'global.observability.tailnetTargets[1].tls.insecureSkipVerify=true')
+
+# Exactly one ScrapeConfig per entry; stable egress FQDN + part-of label + target label.
+n_sc=$(echo "$tt_rendered" | yq e 'select(.kind == "ScrapeConfig") | .metadata.name' - | grep -c '^tailnet-')
+[ "$n_sc" = "2" ] || { echo "expected 2 ScrapeConfigs, got $n_sc"; exit 1; }
+echo "$tt_rendered" | yq e 'select(.kind == "ScrapeConfig" and .metadata.name == "tailnet-probe") | .spec.staticConfigs[0].targets[0]' - | grep -q '^nas-metrics\.minilab\.svc:9100$' \
+  || { echo "tailnet-probe target must be the stable egress FQDN"; exit 1; }
+echo "$tt_rendered" | yq e 'select(.kind == "ScrapeConfig" and .metadata.name == "tailnet-probe") | .metadata.labels["app.kubernetes.io/part-of"]' - | grep -q 'minilab-observability' \
+  || { echo "ScrapeConfig must carry the stack part-of label (scrapeConfigSelector)"; exit 1; }
+echo "$tt_rendered" | yq e 'select(.kind == "ScrapeConfig" and .metadata.name == "tailnet-probe") | .spec.staticConfigs[0].labels.target' - | grep -q '^probe$' \
+  || { echo "ScrapeConfig must carry the target label"; exit 1; }
+
+# NO Service/Endpoints/ServiceMonitor is rendered for tailnet targets (research A1/A4).
+echo "$tt_rendered" | yq e 'select(.kind == "Service" and .metadata.name == "tailnet-probe")' - | grep -q . \
+  && { echo "tailnet target must NOT render a Service"; exit 1; } || true
+
+# https entry renders tlsConfig; interval always equals the global dial (no per-target override, FR-012).
+echo "$tt_rendered" | yq e 'select(.kind == "ScrapeConfig" and .metadata.name == "tailnet-probe-tls") | .spec.tlsConfig.serverName' - | grep -q 'homeassistant.story-beta.ts.net' \
+  || { echo "https tailnet target must render tlsConfig.serverName"; exit 1; }
+for sc in tailnet-probe tailnet-probe-tls; do
+  iv=$(echo "$tt_rendered" | yq e "select(.kind == \"ScrapeConfig\" and .metadata.name == \"$sc\") | .spec.scrapeInterval" -)
+  [ "$iv" = '"30s"' ] || [ "$iv" = "30s" ] || { echo "ScrapeConfig $sc interval must equal the global dial, got $iv"; exit 1; }
+done
+
+# Schema gates: https without serverName rejected; missing serviceRef rejected; bad name rejected.
+if helm template observability-config "$chart" -f "$values" \
+    --set 'global.observability.tailnetTargets[0].name=x' \
+    --set 'global.observability.tailnetTargets[0].serviceRef.name=a' \
+    --set 'global.observability.tailnetTargets[0].serviceRef.namespace=b' \
+    --set 'global.observability.tailnetTargets[0].scheme=https' \
+    --set 'global.observability.tailnetTargets[0].port=443' >/dev/null 2>&1; then
+  echo "https tailnet target without tls.serverName was not rejected"; exit 1
+fi
+if helm template observability-config "$chart" -f "$values" \
+    --set 'global.observability.tailnetTargets[0].name=x' \
+    --set 'global.observability.tailnetTargets[0].scheme=http' \
+    --set 'global.observability.tailnetTargets[0].port=9100' >/dev/null 2>&1; then
+  echo "tailnet target without serviceRef was not rejected"; exit 1
+fi
+if helm template observability-config "$chart" -f "$values" \
+    --set 'global.observability.tailnetTargets[0].name=Bad Name!' \
+    --set 'global.observability.tailnetTargets[0].serviceRef.name=a' \
+    --set 'global.observability.tailnetTargets[0].serviceRef.namespace=b' \
+    --set 'global.observability.tailnetTargets[0].scheme=http' \
+    --set 'global.observability.tailnetTargets[0].port=9100' >/dev/null 2>&1; then
+  echo "invalid tailnet target name was not rejected"; exit 1
+fi
+
 printf 'observability configurability validation passed\n'
