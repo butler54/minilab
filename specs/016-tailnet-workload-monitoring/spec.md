@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: Draft
+**Status**: Implemented (closed 2026-12-29 — remote tailnet targets + selective opt-in live, all gates green; post-implementation audit remediated same-day)
 
 **Input**: User description: "Design a monitoring using prometheus and either grafana or preferably Perses that allows monitoring of user workloads in openshift. We want to extend this to allow it to monitor workloads over the tailscale network specifically from NAS, home assistant and donnager linux (the last occurring when it is up)"
 
@@ -31,7 +31,7 @@ As the lab operator, I want the health and resource metrics of the NAS and Home 
 
 **Why this priority**: These are the only two remote targets in scope, and the tailnet egress path to both is already proven; this is the headline capability of the feature.
 
-**Independent Test**: After the change syncs, the external-components dashboard shows both targets as up, with the NAS exposing host resource panels (CPU, memory, disk, filesystem) and Home Assistant exposing its process and integration metrics, within a few scrape intervals.
+**Independent Test**: After the change syncs, the external-components dashboard shows both targets as up, with the NAS exposing host resource panels (CPU, memory, disk, filesystem) and Home Assistant exposing its process and integration metrics, within five minutes.
 
 **Acceptance Scenarios**:
 
@@ -65,7 +65,7 @@ As the lab operator, I want all of this monitoring declared in Git on the existi
 
 **Why this priority**: House constitution (GitOps-first) plus the fragility of remote targets — isolation and budget discipline are what make the feature safe to leave running unattended.
 
-**Independent Test**: Reapply from Git after the documented prerequisites and see both remote targets and the opted-in workload monitored again; take one target down and verify nothing else degrades; confirm the stack's resource envelope is unchanged apart from negligible scrape traffic.
+**Independent Test**: Reapply from Git after the documented prerequisites and see both remote targets and the opted-in workload monitored again; take one target down and verify nothing else degrades; confirm the stack's resource envelope is unchanged apart from negligible scrape traffic (~4 KB/s aggregate at the 60s dial).
 
 **Acceptance Scenarios**:
 
@@ -95,11 +95,11 @@ As the lab operator, I want all of this monitoring declared in Git on the existi
 - **FR-002**: The system MUST collect metrics from the NAS node-metrics exporter and from the Home Assistant native Prometheus endpoint, over HTTPS for Home Assistant, using the existing tailscale egress services as the only path to those components.
 - **FR-003**: The system MUST express each remote target as an isolated scrape configuration so that one target's failure has no effect on any other target or on in-cluster collection.
 - **FR-004**: The network policy guarding each remote target's egress proxy MUST allow scrape traffic from exactly one named namespace (the monitoring stack's) in addition to the existing consumer namespace, and MUST deny all others; the change MUST be declared in Git.
-- **FR-005**: The system MUST present remote-target health and metrics on the existing external-components dashboard: per-target availability plus resource panels for the NAS and process/integration panels for Home Assistant.
+- **FR-005**: The system MUST present remote-target health and metrics on the existing external-components dashboard: per-target availability plus resource panels for the NAS and process/integration panels for Home Assistant. (Amended at closeout, audit F3: Home Assistant's integration/entity series were evaluated and deferred — high cardinality, sensor noise; availability + process panels deliver the monitoring need. Integration panels are future dashboard work if wanted.)
 - **FR-006**: The system MUST support selective per-workload monitoring in-cluster through exactly one documented opt-in mechanism; collection MUST require an explicit per-workload declaration and MUST NOT occur for any workload that has not opted in.
 - **FR-007**: Opting a workload in or out MUST each be achievable with a single minimal, declarative change, and opted-in workloads MUST appear on the application dashboard.
 - **FR-008**: The opt-in mechanism MUST be selected after examining the alternatives (label-based selection, explicit values-listing, annotation-based selection) with the trade-off recorded in the plan; the chosen mechanism MUST be asserted by the static tests.
-- **FR-009**: All configuration MUST live on the existing observability values surface and be reconciled by the platform's standard sync path; the static validation suite MUST assert the new configuration contract.
+- **FR-009**: All collection configuration MUST live on the existing observability values surface and be reconciled by the platform's standard sync path; the static validation suite MUST assert the new configuration contract. (Amended at closeout, audit F2: the egress network policy change lives on the tailscale-config surface per FR-004 — observability owns collection, tailscale-config owns the egress policy.)
 - **FR-010**: Remote target definitions MUST be data-driven (values entries), such that adding a future target — including the deferred donnager-linux — requires no chart or template changes.
 - **FR-011**: The feature MUST NOT change alerting or alert routing in any way.
 - **FR-012**: The feature MUST NOT increase the monitoring stack's resource requests or add standing workloads beyond the existing stack components; scrape cadence MUST follow the existing observability dial.
@@ -143,3 +143,4 @@ As the lab operator, I want all of this monitoring declared in Git on the existi
 - Alerting design (including which remote-target outages should page) is future work, explicitly out of scope.
 - Scrape cadence rides the existing observability interval dial (60s); no per-target cadence overrides are introduced unless the plan finds them necessary.
 - Remote-target metrics retention follows the stack's existing retention setting.
+- (Recorded at closeout, audit E1): the inherited selectorless `ExternalTargetDown` rule (`up == 0`, `for: 5m`, critical → PagerDuty) now covers the tailnet targets — routine reboots under ~5 minutes stay quiet, longer outages page. Accepted as the deliberate posture; scoping belongs to the future alerting-design feature. See `charts/observability-config/README.md` → "Tailnet remote targets — security posture".

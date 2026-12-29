@@ -62,7 +62,9 @@ Existing example: `charts/openshell-platform/templates/servicemonitor.yaml`.
   no series; the stack never guesses.
 - Duplicate selection identities (two ServiceMonitors matching the same
   Service with the same port) → duplicate series; workload charts must own
-  exactly one ServiceMonitor per metrics endpoint.
+  exactly one ServiceMonitor per metrics endpoint. (Accepted convention,
+  audit C2: enforced by workload-chart discipline, not a test — the one
+  shipped in-cluster example is openshell-gateway.)
 - Namespace-gate removal is a monitoring outage for every workload in that
   namespace — the runbook lists currently-gated namespaces before any such
   change (today: `openshell`, `minilab-observability`).

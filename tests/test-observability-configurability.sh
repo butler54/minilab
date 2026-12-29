@@ -113,4 +113,12 @@ done
 n_sc=$(echo "$committed" | yq e 'select(.kind == "ScrapeConfig") | .metadata.name' - | grep -c '^tailnet-')
 [ "$n_sc" = "2" ] || { echo "committed overlay must render exactly 2 tailnet ScrapeConfigs, got $n_sc"; exit 1; }
 
+# FR-013 (audit E2): the committed set is EXACTLY the declared targets —
+# nothing else (donnager-linux appears nowhere) may sneak into a render.
+sc_names=$(echo "$committed" | yq e 'select(.kind == "ScrapeConfig") | .metadata.name' - | grep '^tailnet-' | sort | tr '\n' ' ')
+[ "$sc_names" = "tailnet-homeassistant tailnet-nas " ] \
+  || { echo "rendered tailnet ScrapeConfig set must be exactly tailnet-nas + tailnet-homeassistant, got: $sc_names"; exit 1; }
+echo "$sc_names" | grep -q "donnager" \
+  && { echo "FR-013 violated: donnager-linux rendered"; exit 1; } || true
+
 printf 'observability configurability validation passed\n'

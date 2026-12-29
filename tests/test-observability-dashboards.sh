@@ -48,10 +48,16 @@ ext=$(echo "$tt" | yq e 'select(.kind == "PersesDashboard" and .metadata.name ==
 
 # Per-target availability stats for both committed entries, averaged over the
 # interval variable and filtered by the target label (research A9 semantics).
+# Audit F1 fix: the stat must be TRUE availability (healthy ~100) — assert the
+# 002-era inverted idiom ((1 - avg_over_time) * 100 = unavailability) is gone.
 for tgt in nas homeassistant; do
   q=$(echo "$ext" | yq e ".spec.config.panels[\"avail-$tgt\"].spec.queries[0].spec.plugin.spec.query" -)
   [[ "$q" == *"up{target=\"$tgt\"}"* && "$q" == *"[\$interval]"* ]] \
     || { echo "avail-$tgt availability query wrong: $q"; exit 1; }
+  [[ "$q" == *"avg_over_time(up{target=\"$tgt\"}"* ]] \
+    || { echo "avail-$tgt must be TRUE availability (avg_over_time * 100): $q"; exit 1; }
+  [[ "$q" != *"(1 - avg_over_time"* ]] \
+    || { echo "avail-$tgt still uses the inverted unavailability idiom: $q"; exit 1; }
 done
 
 # NAS node panels + HA process panels exist and filter by the target label.
@@ -106,5 +112,13 @@ echo "$ms" | yq e '.spec.resourceSelector.matchLabels["app.kubernetes.io/part-of
   || { echo "stack resourceSelector must stay label-matched (no blanket include)"; exit 1; }
 echo "$ms" | yq e '.spec.namespaceSelector.matchLabels["monitoring.rhobs/stack"]' - | grep -qx 'minilab' \
   || { echo "stack namespaceSelector must stay label-matched (no blanket include)"; exit 1; }
+
+# FR-008 (audit C1): the opt-in contract's NAMESPACE gate is pinned here —
+# the committed gated namespaces must carry the stack label in values-prod.
+prod="$root/values-prod.yaml"
+for gated_ns in openshell minilab-observability; do
+  labels=$(yq e ".clusterGroup.namespaces.$gated_ns.labels[\"monitoring.rhobs/stack\"] // \"\"" "$prod" 2>/dev/null)
+  [ "$labels" = "minilab" ] || { echo "namespace $gated_ns must carry the monitoring.rhobs/stack=minilab gate label (values-prod)"; exit 1; }
+done
 
 printf 'observability dashboards validation passed\n'

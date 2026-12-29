@@ -34,7 +34,7 @@
 - [X] T003 [P] Add the `tailnetTargets: []` default to `charts/observability-config/values.yaml` (global.observability block)
 - [X] T004 Migrate `egress.targets[].allowedNamespace` (string) → `allowedNamespaces` (list) for all three targets in `charts/tailscale-config/values.yaml`, each carrying `[minilab, minilab-observability]` (research A3/D2)
 - [X] T005 Update `charts/tailscale-config/templates/egress.yaml`: netpol `ingress[].from` ranges over `allowedNamespaces` as independent namespaceSelector peers; proxy-pod selector labels and the ports-unrestricted posture stay EXACTLY as-is (owner decision 2026-12-04)
-- [X] T006 Update the netpol assertion in `tests/test-tailscale-values.sh` (~line 207, single-namespace check): the rendered `from:` peer set equals the target's `allowedNamespaces` exactly — no extra peers, no missing ones
+- [X] T006 Update the netpol assertion in `tests/test-tailscale-values.sh` (the single-namespace check): the rendered `from:` peer set equals the target's `allowedNamespaces` exactly — no extra peers, no missing ones
 - [X] T007 Checkpoint: `make validate-tailscale` and `make validate-observability` green with the foundational changes (schema + empty list + netpol migration render clean)
 
 **Checkpoint**: Foundation ready — user story work can begin.

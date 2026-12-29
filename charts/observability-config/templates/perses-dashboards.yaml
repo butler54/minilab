@@ -375,7 +375,13 @@ spec:
                   datasource:
                     kind: PrometheusDatasource
                     name: {{ $ds.external.name | quote }}
-                  query: (1 - avg_over_time(up{target="{{ $t.name }}"}[$interval])) * 100
+                  # Feature 016 (audit F1 fix): TRUE availability — healthy
+                  # target reads ~100. The inverted 002 idiom
+                  # ((1 - avg_over_time(...)) * 100) showed unavailability
+                  # under an "Availability" name; inverted here, the 002
+                  # "30-Day Availability" panel keeps its legacy idiom
+                  # (002-era cleanup, noted as follow-up).
+                  query: avg_over_time(up{target="{{ $t.name }}"}[$interval]) * 100
 {{- end }}
 {{- range $t := $obs.tailnetTargets }}
 {{- if eq $t.name "nas" }}

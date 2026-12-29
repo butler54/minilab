@@ -59,7 +59,7 @@ Then confirm real series:
 
 ```sh
 curl -s "http://minilab-prometheus.../api/v1/query?query=node_os_info{target=\"nas\"}"      # NAS host info
-curl -s "http://minilab-prometheus.../api/v1/query?query=process_uptime_seconds{target=\"homeassistant\"}"  # HA process
+curl -s "http://minilab-prometheus.../api/v1/query?query=process_start_time_seconds{target=\"homeassistant\"}"  # HA process start (uptime = time() - start)
 ```
 
 Also re-run the G0 probe from `minilab-observability` — **EXPECT 200 now**
@@ -107,8 +107,14 @@ make test-static              # full suite green
 
 - HA cert renewal (tailnet LE) → then set `insecureSkipVerify: false` and
   remove the justification comment (one-line values change + runbook note).
-- Alerting design for remote targets: explicitly future work (FR-011).
+- Alerting design for remote targets: explicitly future work (FR-011). The
+  inherited `ExternalTargetDown` rule now covers the tailnet targets
+  (accepted posture — see the README security-posture section); scoping it
+  belongs to that future feature.
 - donnager-linux: add a `tailnetTargets` entry when its exporter exists.
+  The values-only addition is reproducibly dry-run-verified by the
+  future-target assertion in `tests/test-observability-dashboards.sh`
+  (a donnager entry renders its availability stat and nothing else).
 
 ---
 

@@ -45,6 +45,29 @@ Opted-in workloads appear on the **Application Overview** dashboard's
 "Opted-in Workload Health (stack)" panel (keyed by the namespace variable)
 with no per-workload dashboard work.
 
+## Tailnet remote targets — security posture (feature 016)
+
+- **Home Assistant's metrics endpoint is unauthenticated**
+  (`/api/prometheus` over HTTPS). Blast-radius bounding controls:
+  the per-target egress netpol allow-lists exactly
+  `[minilab, minilab-observability]` (FR-004) and the tailnet access grant
+  is tag-scoped per target in the Tailscale admin console — nothing outside
+  the cluster's two namespaces (or the tailnet grant holders) can reach it.
+  Accepted posture; tightening is future work if desired.
+- **TLS skip-verify on the HA scrape**: the tailnet-issued Let's Encrypt
+  cert expired 2026-08-23 while the device was offline (research A10). The
+  scrape pins `serverName` and skips verification, bounded by the same
+  closed path. **Tighten after the cert renews** (flip
+  `insecureSkipVerify: false` in `overrides/values-observability.yaml` and
+  drop the justification comment).
+- **Alerting side effect (recorded, accepted)**: the inherited
+  `ExternalTargetDown` rule (`up == 0`, `for: 5m`, severity critical →
+  PagerDuty) is selectorless and now covers the tailnet targets. Routine HA
+  reboots under ~5 minutes stay quiet; longer outages (real NAS/HA
+  incidents) page. Owner decision: accepted as-is; scoping the rule (e.g.
+  excluding `target=~"nas|homeassistant"`) belongs to the future
+  alerting-design feature (016 FR-011 deferred alerting entirely).
+
 ## Notes
 
 - Requires the COO subscription (declared in the cluster values) and the pattern's vault/external-secrets and storage prerequisites.

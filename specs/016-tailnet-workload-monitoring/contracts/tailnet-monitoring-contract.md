@@ -92,7 +92,7 @@ generated Prometheus's `scrapeConfigSelector` matches the part-of label.
 `external-components` (stack namespace, `minilab-stack` datasource):
 - keeps the existing implicit `up` series panel and interval variable;
 - adds, per committed `tailnetTargets` entry (templated range):
-  - StatChart availability: `(1 - avg_over_time(up{target="<name>"}[$interval])) * 100` — down is a normal state (research A9), never an error;
+  - StatChart availability: `avg_over_time(up{target="<name>"}[$interval]) * 100` — **true availability** (healthy ≈ 100; audit F1 inverted the original 002-derived unavailability idiom). Down is a normal state (research A9), never an error;
   - NAS: node panels — CPU (`rate(node_cpu_seconds_total{target="nas",mode!="idle"}[$interval])`), memory (`node_memory_*`), disk (`node_disk_*`), filesystem (`node_filesystem_*`);
   - HA: process panels — CPU (`rate(process_cpu_seconds_total{target="homeassistant"}[$interval])`), resident memory (`process_resident_memory_bytes{target="homeassistant"}`), uptime (`process_start_time_seconds`).
 
@@ -109,11 +109,13 @@ any OptInContract workload appears without per-workload dashboard work.
 | `test-tailscale-values.sh` | netpol from-list == `allowedNamespaces` exactly; every committed tailnetTarget's serviceRef maps to an egress target allow-listing the stack namespace |
 | `validate-pattern-config.sh` | unchanged — helm lint/template picks up the new template and schema |
 
-## 6. Explicit non-goals (asserted by absence)
+## 6. Explicit non-goals (now test-asserted)
 
 - No ServiceMonitor/PodMonitor/Service/Endpoints rendered for tailnet targets.
 - No new app-of-apps entry, namespace, or subscription.
 - No alerting resources of any kind (FR-011).
 - No per-target scrape interval overrides (FR-012).
-- donnager-linux appears nowhere (FR-013) — its future entry is valid the
-  moment its exporter exists; nothing else may need to change.
+- donnager-linux appears nowhere (FR-013) — the committed-set assertion in
+  `tests/test-observability-configurability.sh` pins the rendered
+  ScrapeConfig set to exactly the declared tailnetTargets. Its future entry
+  is valid the moment its exporter exists; nothing else may need to change.

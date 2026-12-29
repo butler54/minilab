@@ -68,7 +68,7 @@ specs/016-tailnet-workload-monitoring/
 ├── contracts/
 │   ├── tailnet-monitoring-contract.md   # values surface + rendering contract
 │   └── workload-optin-contract.md       # in-cluster opt-in contract
-└── tasks.md             # Phase 2 (/speckit.tasks — not created here)
+└── tasks.md             # Phase 2 output (/speckit.tasks — created and executed 2026-12-29)
 ```
 
 ### Source Code (repository root)
