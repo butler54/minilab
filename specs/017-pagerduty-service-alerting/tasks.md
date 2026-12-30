@@ -40,7 +40,7 @@
 
 **Independent Test**: quickstart G0+G1 — vault preflight green, merge+sync lands, ESO `SecretSynced`, live config carries both receivers/routes, Alertmanager reloads cleanly.
 
-- [ ] T007 [US1] **LIVE G0** ✍ (operator prerequisites, quickstart G0): confirm the Prometheus (Events API v2) integration exists on each PagerDuty service and obtain both keys; seed `secret/data/global/pagerduty-minilab` and `secret/data/global/pagerduty-nas` (field `key`) via the values-secrets flow; confirm the legacy key's service association (research D6); then verify both records are readable in-cluster
+- [X] T007 [US1] **LIVE G0** ✍ (operator prerequisites, quickstart G0): confirm the Prometheus (Events API v2) integration exists on each PagerDuty service and obtain both keys; seed `secret/data/global/pagerduty-minilab` and `secret/data/global/pagerduty-nas` (field `key`) via the values-secrets flow; confirm the legacy key's service association (research D6); then verify both records are readable in-cluster
 - [ ] T008 [US1] **LIVE G1** (quickstart G1): merge to `main` per the house flow, hard-refresh `observability-config`, verify: app Synced; the ExternalSecret shows `SecretSynced`; the live `alertmanager-minilab` Secret carries two receivers + the domain routes; the Alertmanager pod reloads cleanly (Running, config-reloaded, no errors)
 
 **Checkpoint**: US1 live — the structure exists and serves.
