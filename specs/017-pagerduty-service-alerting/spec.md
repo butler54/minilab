@@ -13,6 +13,7 @@
 ### Session 2026-12-30
 
 - Q: Which PagerDuty service integration pattern — "Prometheus" vs "Events API v2" (vs legacy Events v1)? → A: **PagerDuty's "Prometheus" integration type for both services, which is Events API v2 on the wire.** In PagerDuty, the "Prometheus" integration is a prepackaged Events API v2 integration: it issues the same integration/routing key, accepts events at the same events-API v2 endpoint, and merely ships an Alertmanager-shaped config snippet and event-display conventions. The cluster side already speaks this protocol — the live Alertmanager config uses `pagerduty_configs.routing_key`, which posts Events API v2 (the legacy v1 protocol used a now-deprecated `service_key` field, rejected). Consequences: (a) each service gets a standard integration key; (b) the Alertmanager receiver shape is unchanged from today (`routing_key`, `send_resolved`); (c) direct key-validation test alerts post to the events-API v2 intake with the same key. No protocol change — the feature is structure-only on the wire.
+- Q (2026-12-30): Do the PagerDuty services need to be created? → A: **The two PagerDuty services already exist** (owner-confirmed). Service creation is NOT a prerequisite. The remaining external steps are: confirm/add the Prometheus (Events API v2) integration on each existing service to obtain its key, and seed the two vault records via the values-secrets flow. The existing single key's service association is confirmed by the operator at implementation time — if it already belongs to the minilab service it may be re-seeded as that service's per-service record; otherwise it is retired per FR-003 (disposition recorded in the runbook either way).
 
 ## Scope Boundary
 
@@ -122,11 +123,11 @@ As the lab operator, I want the migration from the single-key setup to the per-s
 - The existing observability stack Alertmanager and its ExternalSecret-rendered configuration (feature 002).
 - The alert rules' existing `domain` labels (`openshift-system`, `application`, `external`) — the routing discriminator; no rule changes are made.
 - The validated-patterns values-secrets flow and the pattern's vault/external-secrets machinery.
-- Operator-created PagerDuty services (minilab, nas) with events-API integrations, and the seeding of both vault records — external prerequisites performed before the cutover commit.
+- **The two PagerDuty services already exist** (owner-confirmed 2026-12-30 — not a prerequisite of this feature). The operator confirms/adds the Prometheus (Events API v2) integration on each service and seeds the two vault records before the cutover commit; the existing single key's service association is confirmed at implementation (re-used as the minilab record if it already belongs there, else retired per FR-003).
 
 ## Assumptions
 
-- The operator creates the two PagerDuty services and obtains their integration keys (same class of external prerequisite as prior features' OAuth apps and routing keys).
+- The two PagerDuty services already exist (owner-confirmed 2026-12-30); the only external steps are confirming/adding the Prometheus (Events API v2) integration on each service to obtain its key, and seeding the two vault records via the values-secrets flow.
 - The domain mapping is structural, not practical: `external` → NAS service, everything else → minilab service. Refining which conditions alert, at what severity, is the future alerting-design work (explicitly out of scope here and in 016's recorded follow-up).
 - The retired legacy key's vault record deletion is an operator imperative (recorded in the runbook), consistent with the established values-secrets retirement pattern.
 - The full-path test alerts are injected through the stack Alertmanager's own API from inside the cluster (tooling verified available in the Alertmanager pod), not through the platform Alertmanager.
