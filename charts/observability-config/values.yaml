@@ -28,10 +28,20 @@ secretStore:
   name: vault-backend
   kind: ClusterSecretStore
 
+# Feature 017: per-service PagerDuty dials. The services ALREADY EXIST in
+# PagerDuty (owner-confirmed); each key is an Events API v2 integration key
+# (PD "Prometheus" integration type). One vault record per service, pulled
+# into the Alertmanager config Secret by templates/external-secret.yaml.
+# The legacy single `pagerduty-routing-key` record is retired with this
+# restructure; its vault deletion is a recorded operator imperative.
+# Fail-closed: both records must be seeded BEFORE the cutover commit — a
+# missing record fails the whole ExternalSecret sync (FR-006).
 pagerduty:
-  secretName: pagerduty-routing-key
-  remoteKey: secret/data/global/pagerduty-routing-key
   refreshInterval: 2m0s
+  minilab:
+    remoteKey: secret/data/global/pagerduty-minilab
+  nas:
+    remoteKey: secret/data/global/pagerduty-nas
 
 alertmanager:
   # COO generates an Alertmanager named after the stack; prometheus-operator
