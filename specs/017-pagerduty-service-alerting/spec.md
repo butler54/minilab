@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Draft
+**Status**: Implemented (closed 2026-12-30 — per-service structure live, all integration gates PASS; values-secrets flow remediation recorded as follow-up)
 
 **Input**: User description: "Create a structure for pager duty alerting for both minilab itself (e.g. the openshift) and the NAS with pager duty. Also create a structure loading the required secrets using the validated patterns 'values-secrets' approach (e.g. treat each as a service). Perform test alerts. Scope does not include practical alerts. scope only includes integration testing"
 
