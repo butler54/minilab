@@ -41,7 +41,7 @@
 **Independent Test**: quickstart G0+G1 — vault preflight green, merge+sync lands, ESO `SecretSynced`, live config carries both receivers/routes, Alertmanager reloads cleanly.
 
 - [X] T007 [US1] **LIVE G0** ✍ (operator prerequisites, quickstart G0): confirm the Prometheus (Events API v2) integration exists on each PagerDuty service and obtain both keys; seed `secret/data/global/pagerduty-minilab` and `secret/data/global/pagerduty-nas` (field `key`) via the values-secrets flow; confirm the legacy key's service association (research D6); then verify both records are readable in-cluster
-- [ ] T008 [US1] **LIVE G1** (quickstart G1): merge to `main` per the house flow, hard-refresh `observability-config`, verify: app Synced; the ExternalSecret shows `SecretSynced`; the live `alertmanager-minilab` Secret carries two receivers + the domain routes; the Alertmanager pod reloads cleanly (Running, config-reloaded, no errors)
+- [X] T008 [US1] **LIVE G1** (quickstart G1): merge to `main` per the house flow, hard-refresh `observability-config`, verify: app Synced; the ExternalSecret shows `SecretSynced`; the live `alertmanager-minilab` Secret carries two receivers + the domain routes; the Alertmanager pod reloads cleanly (Running, config-reloaded, no errors)
 
 **Checkpoint**: US1 live — the structure exists and serves.
 
@@ -53,9 +53,9 @@
 
 **Independent Test**: quickstart G2+G3 — direct 202s per key, full-path synthetic alerts landing ONLY on their own service, everything resolved with no residue.
 
-- [ ] T009 [US2] **LIVE G2** (quickstart G2): direct Events-API-v2 validation per key (dedup keys `017-test-minilab-direct`/`017-test-nas-direct`, `[TEST] 017` summaries, keys read from the synced Secret into shell vars — never echoed); expect 202 both; resolve both via `event_action: resolve`
-- [ ] T010 [US2] **LIVE G3** (quickstart G3): full-path routing tests through the real Alertmanager (port-forward 9093): one synthetic alert with `domain="external"` + one with `domain="openshift-system"` (`alertname=017IntegrationTest`, `endsAt` ≈ now+5m so both auto-resolve and prove `send_resolved`); verify each lands ONLY on its own service and both PD incidents close at expiry
-- [ ] T011 [US2] Record the test-alert evidence (HTTP codes, routing confirmations, resolve confirmations) in `specs/017-pagerduty-service-alerting/quickstart.md` as the G2/G3 runlog entry
+- [X] T009 [US2] **LIVE G2** (quickstart G2): direct Events-API-v2 validation per key (dedup keys `017-test-minilab-direct`/`017-test-nas-direct`, `[TEST] 017` summaries, keys read from the synced Secret into shell vars — never echoed); expect 202 both; resolve both via `event_action: resolve`
+- [X] T010 [US2] **LIVE G3** (quickstart G3): full-path routing tests through the real Alertmanager (port-forward 9093): one synthetic alert with `domain="external"` + one with `domain="openshift-system"` (`alertname=017IntegrationTest`, `endsAt` ≈ now+5m so both auto-resolve and prove `send_resolved`); verify each lands ONLY on its own service and both PD incidents close at expiry
+- [X] T011 [US2] Record the test-alert evidence (HTTP codes, routing confirmations, resolve confirmations) in `specs/017-pagerduty-service-alerting/quickstart.md` as the G2/G3 runlog entry
 
 **Checkpoint**: US1+US2 complete — the feature's acceptance (integration testing) is demonstrated.
 
@@ -67,9 +67,9 @@
 
 **Independent Test**: quickstart G4+G5 — rule inventory byte-for-byte unchanged, no legacy residue, closure evidence complete.
 
-- [ ] T012 [US3] **LIVE G4** (quickstart G4): structure verification (two receivers, two routes, no legacy templating in the live config) + the no-practical-change diff: `git diff --stat <T001 SHA>..HEAD -- charts/observability-config/templates/prometheus-rules.yaml` is empty; `make validate-observability` + `make test-static` green
-- [ ] T013 [US3] **LIVE G5** (quickstart G5): confirm no open test incident remains on either PD service; record the legacy vault-record retirement (`secret/data/global/pagerduty-routing-key`) as the operator imperative follow-up with its disposition (research D6); append the closure runlog
-- [ ] T014 Final sweep: spec checklist re-validated, all work committed and pushed on `main`; feature ready for closeout
+- [X] T012 [US3] **LIVE G4** (quickstart G4): structure verification (two receivers, two routes, no legacy templating in the live config) + the no-practical-change diff: `git diff --stat <T001 SHA>..HEAD -- charts/observability-config/templates/prometheus-rules.yaml` is empty; `make validate-observability` + `make test-static` green
+- [X] T013 [US3] **LIVE G5** (quickstart G5): confirm no open test incident remains on either PD service; record the legacy vault-record retirement (`secret/data/global/pagerduty-routing-key`) as the operator imperative follow-up with its disposition (research D6); append the closure runlog
+- [X] T014 Final sweep: spec checklist re-validated, all work committed and pushed on `main`; feature ready for closeout
 
 ---
 

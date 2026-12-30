@@ -99,3 +99,31 @@ make validate-observability && make test-static
   follow-up (research D6).
 - Evidence (HTTP codes, PD confirmations, before/after diff) appended to
   this runbook's runlog.
+
+---
+
+## Runlog 2026-12-30 — feature executed (all gates)
+
+| Gate | Result | Evidence |
+|---|---|---|
+| G0 vault preflight | **PASS after remediation** — both records seeded; note: the house `load-secrets` container flow stalled (halted by owner) and a later re-run of the flow **wrote empty values over the seeded keys** (the `onMissingValue: prompt` misbehavior — see Remediation); records restored via direct root-token `vault kv put` (values transferred via stdin, never echoed; temp files destroyed) | vault presence checks: `pagerduty-minilab` len=32, `pagerduty-nas` len=32 |
+| G1 deploy | **PASS** — merged `a994b95`; app Synced; ESO `SecretSynced`; live AM config: receivers `[pagerduty-minilab, pagerduty-nas]`, root default → minilab, child matcher `domain = "external"` → nas, `send_resolved` on both; AM pod healthy | live config inspection |
+| G2 direct key validation | **PASS** — per key: trigger 202 `success` + resolve 202 `success` (dedup keys `017-test-minilab-direct`, `017-test-nas-direct`). One transient window of `Invalid routing key` 400s traced to the G0 vault-blanking (ESO synced empty keys); clean after re-seed + forced ESO refresh | PD API responses |
+| G3 full-path routing | **PASS** — two synthetic alerts POSTed to the real AM API (`domain=external`, `domain=openshift-system`, `endsAt` +5m): operator confirmed **both incidents occurred on their correct services** (external→nas, system→minilab) and were resolved; AM shows zero 017 test alerts after the window (auto-resolve + send_resolved proven; user also resolved in-console) | operator confirmation + AM API |
+| G4 structure + no-practical-change | **PASS** — `git diff 81d885d..HEAD -- prometheus-rules.yaml` EMPTY (rule inventory byte-for-byte unchanged); live structure verified; `validate-observability` 7/7, `test-static` 28/28 | gates + diff |
+| G5 closure | **PASS** — no open test incidents (operator-confirmed); legacy `pagerduty-routing-key` vault record PRESENT with retirement recorded as the operator imperative follow-up | this runlog |
+
+### Remediation (owner-flagged, recorded)
+
+**The values-secrets flow prompted despite the YAML values being set, and a
+subsequent run wrote EMPTY values over correctly-seeded vault records.**
+Observed behavior chain: (1) `./pattern.sh make load-secrets` with
+`VALUES_SECRET=~/values-secret-minilab.yaml` stalled >15 min (halted);
+(2) the owner's re-run hit interactive prompts for entries whose YAML values
+were populated — the VP `vault_utils` role's `onMissingValue: prompt` appears
+to key off the missing VAULT record, not the missing YAML value;
+(3) that run blanked `pagerduty-minilab`/`pagerduty-nas` in vault, which the
+ESO synced into the AM config — producing literal `Invalid routing key`
+rejections until re-seeded. **Follow-up:** investigate the vault_utils
+`onMissingValue` semantics vs the values-secret v2 format; interim workaround
+is direct seeding + ESO verification (the path this runlog used).
