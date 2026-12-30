@@ -1,0 +1,38 @@
+# Specification Quality Checklist: Per-service PagerDuty alerting structure
+
+**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Created**: 2026-12-30
+**Feature**: [spec.md](../spec.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+## Notes
+
+- Validation run 2026-12-30: all 16 items pass.
+- "Implementation details": PagerDuty, Alertmanager, and the values-secrets/vault flow are the deployed platform capability being restructured, not implementation choices. Template mechanics (ExternalSecret shape, routing YAML) are left to `/speckit.plan`.
+- The user's scope boundary is honored structurally: FR-009/SC-006 pin the alert-rule inventory as byte-for-byte unchanged, and the out-of-scope section names practical alerting, the platform Alertmanager, and the 016-deferred alerting-design work explicitly.
+- No clarifications were needed: the design is prescriptive (two services, per-service keys via values-secrets, test alerts, no practical rules) and the one operator-side unknown (PagerDuty service creation + key seeding) is a standard external prerequisite, recorded in Dependencies/Assumptions.
+- Live-researched facts backing feasibility: alert rules already carry domain labels (`openshift-system`, `application`, `external`); the current Alertmanager config is a single receiver/default route rendered via an ExternalSecret from one vault record; synthetic-alert injection tooling is available in the Alertmanager pod.
