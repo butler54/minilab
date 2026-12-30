@@ -8,6 +8,12 @@
 
 **Input**: User description: "Create a structure for pager duty alerting for both minilab itself (e.g. the openshift) and the NAS with pager duty. Also create a structure loading the required secrets using the validated patterns 'values-secrets' approach (e.g. treat each as a service). Perform test alerts. Scope does not include practical alerts. scope only includes integration testing"
 
+## Clarifications
+
+### Session 2026-12-30
+
+- Q: Which PagerDuty service integration pattern — "Prometheus" vs "Events API v2" (vs legacy Events v1)? → A: **PagerDuty's "Prometheus" integration type for both services, which is Events API v2 on the wire.** In PagerDuty, the "Prometheus" integration is a prepackaged Events API v2 integration: it issues the same integration/routing key, accepts events at the same events-API v2 endpoint, and merely ships an Alertmanager-shaped config snippet and event-display conventions. The cluster side already speaks this protocol — the live Alertmanager config uses `pagerduty_configs.routing_key`, which posts Events API v2 (the legacy v1 protocol used a now-deprecated `service_key` field, rejected). Consequences: (a) each service gets a standard integration key; (b) the Alertmanager receiver shape is unchanged from today (`routing_key`, `send_resolved`); (c) direct key-validation test alerts post to the events-API v2 intake with the same key. No protocol change — the feature is structure-only on the wire.
+
 ## Scope Boundary
 
 **In scope**: a per-service PagerDuty alerting structure with exactly two services — **minilab** (the OpenShift cluster) and **nas** — each with its own integration key loaded through the validated-patterns values-secrets/vault flow; Alertmanager routing that directs each alert domain to its service; and **integration test alerts** that prove every path end-to-end (key validity and routing correctness) with clearly identifiable, self-resolving synthetic events.
@@ -80,7 +86,7 @@ As the lab operator, I want the migration from the single-key setup to the per-s
 ### Functional Requirements
 
 - **FR-001**: The system MUST structure PagerDuty alerting as exactly two named services: one for the cluster (minilab) and one for the NAS.
-- **FR-002**: Each service's integration key MUST be loaded through the validated-patterns values-secrets flow — one vault record per service, seeded by the operator via the documented flow, referenced by the pattern's ExternalSecret machinery, and never committed to Git.
+- **FR-002**: Each service's integration key MUST be loaded through the validated-patterns values-secrets flow — one vault record per service, seeded by the operator via the documented flow, referenced by the pattern's ExternalSecret machinery, and never committed to Git. Both services use PagerDuty's Prometheus integration type (Events API v2 key — Clarifications 2026-12-30); the Alertmanager receiver shape stays `routing_key`-based as today.
 - **FR-003**: The values-secrets template MUST declare both per-service records and the single legacy record MUST be removed from the template in the same change.
 - **FR-004**: The alert routing configuration MUST deliver external-domain alerts to the NAS service and all other domains to the cluster service, using the existing domain labels already carried by the alert rules.
 - **FR-005**: The retired single-key receiver, route, and vault reference MUST leave no residue in the rendered configuration.
@@ -94,7 +100,7 @@ As the lab operator, I want the migration from the single-key setup to the per-s
 
 ### Key Entities
 
-- **PagerDuty service**: a named destination (minilab | nas) with an integration key; created in the PagerDuty console by the operator (external prerequisite).
+- **PagerDuty service**: a named destination (minilab | nas) created in the PagerDuty console by the operator (external prerequisite), using PagerDuty's **"Prometheus" integration type** — an Events API v2 integration key on the wire (see Clarifications 2026-12-30).
 - **Secret record**: one vault entry per service holding that service's integration key, declared in the values-secrets template and synced by the pattern's secret machinery.
 - **Alert route**: a routing rule matching an alert's domain label to one PagerDuty service.
 - **Test alert**: a synthetic event (direct-to-intake or full-path) with a test naming convention, a distinct correlation identity, and a resolve step.
