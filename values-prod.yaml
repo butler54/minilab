@@ -40,6 +40,12 @@ clusterGroup:
     tailscale:
       # Feature 015: k8s operator + ALL proxy pods live here (one blast
       # radius for the SCC exceptions — docs/tailscale-feasibility.md §4).
+      # Feature 018: the somers subnet-route egress proxy takes tun slot 4/6.
+    unifi-poller:
+      # Feature 018: the unpoller workload + the somers egress Service.
+      # Stack-labeled so the MonitoringStack scrapes the poller (016 contract).
+      labels:
+        monitoring.rhobs/stack: minilab
   subscriptions:
     lvms-operator:
       name: lvms-operator
@@ -231,6 +237,15 @@ clusterGroup:
       # until global.openshell.hermes.enabled; Slack ExternalSecret further
       # gated on hermes.slack.enabled.
       path: charts/hermes-agent
+      annotations:
+        argocd.argoproj.io/sync-wave: "+3"
+    unifi-poller:
+      name: unifi-poller
+      namespace: unifi-poller
+      project: default
+      # Feature 018: single unpoller polling both UniFi controllers
+      # (tokyo-brunch direct, somers via the subnet-route egress path).
+      path: charts/unifi-poller
       annotations:
         argocd.argoproj.io/sync-wave: "+3"
     tailscale:

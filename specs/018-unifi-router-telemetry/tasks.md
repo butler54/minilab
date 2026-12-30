@@ -18,7 +18,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Baseline on branch `018-unifi-router-telemetry`: `make test-static` green before any edit; verify the live operator's ProxyClass `acceptRoutes` field (`oc get crd proxyclasses.tailscale.com ...`); snapshot the tun pool accounting (`oc describe node sno | grep squat.ai/tun`) for the G5 slot-count check
+- [X] T001 Baseline on branch `018-unifi-router-telemetry`: `make test-static` green before any edit; verify the live operator's ProxyClass `acceptRoutes` field (`oc get crd proxyclasses.tailscale.com ...`); snapshot the tun pool accounting (`oc describe node sno | grep squat.ai/tun`) for the G5 slot-count check
 
 ---
 
@@ -26,10 +26,10 @@
 
 **⚠️ CRITICAL**: the chart skeleton, values-secrets entries, and app declaration gate both user stories.
 
-- [ ] T002 [P] Create `charts/unifi-poller/Chart.yaml` and `charts/unifi-poller/values.yaml` per contracts/unifi-poller-contract.md §1 — all dials (image tag+digest placeholders resolved at implementation, controllers with bare HTTPS URLs per research A5, resources ≤100m/128Mi, secretStore, oauth remoteKeys)
-- [ ] T003 [P] Add the `unifi-tokyo-brunch` and `unifi-somers` entries to `values-secret.yaml.template` (contract §2: `vaultPrefixes: [hub]`, field `api-key`, `onMissingValue: prompt`)
-- [ ] T004 Declare the app + namespace in `values-prod.yaml`: `unifi-poller` namespace with label `monitoring.rhobs/stack: minilab` (016 ns gate) + the `unifi-poller` application entry (path `charts/unifi-poller`)
-- [ ] T005 Scaffold `tests/test-unifi-poller.sh` with the gate assertions: nothing renders when `global.unifi.enabled=false`; values-prod ns-label assertion; then extend per contract §6 as later tasks land
+- [X] T002 [P] Create `charts/unifi-poller/Chart.yaml` and `charts/unifi-poller/values.yaml` per contracts/unifi-poller-contract.md §1 — all dials (image tag+digest placeholders resolved at implementation, controllers with bare HTTPS URLs per research A5, resources ≤100m/128Mi, secretStore, oauth remoteKeys)
+- [X] T003 [P] Add the `unifi-tokyo-brunch` and `unifi-somers` entries to `values-secret.yaml.template` (contract §2: `vaultPrefixes: [hub]`, field `api-key`, `onMissingValue: prompt`)
+- [X] T004 Declare the app + namespace in `values-prod.yaml`: `unifi-poller` namespace with label `monitoring.rhobs/stack: minilab` (016 ns gate) + the `unifi-poller` application entry (path `charts/unifi-poller`)
+- [X] T005 Scaffold `tests/test-unifi-poller.sh` with the gate assertions: nothing renders when `global.unifi.enabled=false`; values-prod ns-label assertion; then extend per contract §6 as later tasks land
 
 **Checkpoint**: Foundation ready.
 
@@ -41,11 +41,11 @@
 
 **Independent Test**: quickstart G1 + G2 (poller up; `unpoller_*` series present for tokyo-brunch; somers series pending US2's egress — its absence is expected and recorded).
 
-- [ ] T006 [P] [US1] Create `charts/unifi-poller/templates/deployment.yaml` per contract §3: env-configured multi-controller unpoller (`UP_INFLUXDB_DISABLE=true`, `UP_PROMETHEUS_HTTP_LISTEN=0.0.0.0:<metricsPort>`, `UP_UNIFI_CONTROLLER_0_*` tokyo-brunch direct URL, `UP_UNIFI_CONTROLLER_1_*` somers egress DNS; API keys from the ExternalSecret's env refs; exact per-controller API-key env var name verified against the pinned version, config-file fallback per research D4); image tag+digest pinned; resources from the dials
-- [ ] T007 [P] [US1] Create `charts/unifi-poller/templates/external-secret.yaml`: pulls both vault records (contract §2 paths) into the Secret the Deployment env-references
-- [ ] T008 [P] [US1] Create `charts/unifi-poller/templates/service.yaml` (port `metrics` :9130) and `charts/unifi-poller/templates/servicemonitor.yaml` (labeled `app.kubernetes.io/part-of: minilab-observability`, endpoint port `metrics`, global dial — the 016 opt-in contract)
-- [ ] T009 [US1] Extend `tests/test-unifi-poller.sh` with the US1 assertions (contract §6): one Deployment with both controllers' env; bare controller URLs; `UP_INFLUXDB_DISABLE=true`; image tag AND digest; pinned resources; ServiceMonitor labels; ExternalSecret remoteKey mapping; both values-secret template entries
-- [ ] T010 [US1] Static gates green: `bash tests/test-unifi-poller.sh` + `make test-static`
+- [X] T006 [P] [US1] Create `charts/unifi-poller/templates/deployment.yaml` per contract §3: env-configured multi-controller unpoller (`UP_INFLUXDB_DISABLE=true`, `UP_PROMETHEUS_HTTP_LISTEN=0.0.0.0:<metricsPort>`, `UP_UNIFI_CONTROLLER_0_*` tokyo-brunch direct URL, `UP_UNIFI_CONTROLLER_1_*` somers egress DNS; API keys from the ExternalSecret's env refs; exact per-controller API-key env var name verified against the pinned version, config-file fallback per research D4); image tag+digest pinned; resources from the dials
+- [X] T007 [P] [US1] Create `charts/unifi-poller/templates/external-secret.yaml`: pulls both vault records (contract §2 paths) into the Secret the Deployment env-references
+- [X] T008 [P] [US1] Create `charts/unifi-poller/templates/service.yaml` (port `metrics` :9130) and `charts/unifi-poller/templates/servicemonitor.yaml` (labeled `app.kubernetes.io/part-of: minilab-observability`, endpoint port `metrics`, global dial — the 016 opt-in contract)
+- [X] T009 [US1] Extend `tests/test-unifi-poller.sh` with the US1 assertions (contract §6): one Deployment with both controllers' env; bare controller URLs; `UP_INFLUXDB_DISABLE=true`; image tag AND digest; pinned resources; ServiceMonitor labels; ExternalSecret remoteKey mapping; both values-secret template entries
+- [X] T010 [US1] Static gates green: `bash tests/test-unifi-poller.sh` + `make test-static`
 - [ ] T011 [US1] **LIVE** (quickstart G1 + G2a): G0 vault preflight (both `unifi-*` records present — ✍ operator has created the console API keys and seeded vault); merge to `main` per the house flow; hard-refresh; verify the app Syncs, the Deployment runs, the poller `up == 1`, and `unpoller_*` series exist for **tokyo-brunch** (per-controller labels); record somers' expected absence
 
 **Checkpoint**: US1 live — tokyo-brunch telemetry flowing into the stack.
@@ -58,10 +58,10 @@
 
 **Independent Test**: quickstart G3 + G4 — egress Service `TailscaleEgressSvcReady`, somers series flowing, unauthorized namespace denied.
 
-- [ ] T012 [P] [US2] Create `charts/unifi-poller/templates/somers-egress.yaml` per contract §4: ProxyClass `unifi-accept-routes` (`spec.tailscale.acceptRoutes: true`, ns `tailscale`) + ExternalName Service `somers` (annotations `tailscale.com/tailnet-ip: "192.168.1.1"` + `tailscale.com/proxy-class: unifi-accept-routes`, port 443) + the proxy-pod ingress netpol allow-listing exactly the `unifi-poller` namespace (015 posture)
-- [ ] T013 [P] [US2] Update the tun-pool accounting note in `charts/tailscale-config/values.yaml` (4/6 slots after the somers proxy; comment-only change, no template change)
-- [ ] T014 [US2] Extend `tests/test-unifi-poller.sh` with the US2 assertions (contract §6): subnetRoute mode renders ProxyClass (acceptRoutes) + egress Service (tailnet-ip, proxy-class, port 443) + netpol with exactly the `unifi-poller` allow-list; the direct controller renders none of these; negative self-check (break the netpol peer, verify the suite fails, revert)
-- [ ] T015 [US2] Static gates green
+- [X] T012 [P] [US2] Create `charts/unifi-poller/templates/somers-egress.yaml` per contract §4: ProxyClass `unifi-accept-routes` (`spec.tailscale.acceptRoutes: true`, ns `tailscale`) + ExternalName Service `somers` (annotations `tailscale.com/tailnet-ip: "192.168.1.1"` + `tailscale.com/proxy-class: unifi-accept-routes`, port 443) + the proxy-pod ingress netpol allow-listing exactly the `unifi-poller` namespace (015 posture)
+- [X] T013 [P] [US2] Update the tun-pool accounting note in `charts/tailscale-config/values.yaml` (4/6 slots after the somers proxy; comment-only change, no template change)
+- [X] T014 [US2] Extend `tests/test-unifi-poller.sh` with the US2 assertions (contract §6): subnetRoute mode renders ProxyClass (acceptRoutes) + egress Service (tailnet-ip, proxy-class, port 443) + netpol with exactly the `unifi-poller` allow-list; the direct controller renders none of these; negative self-check (break the netpol peer, verify the suite fails, revert)
+- [X] T015 [US2] Static gates green
 - [ ] T016 [US2] **LIVE** ✍ (quickstart G0-ACL + G3 + G4): operator adds the tailnet ACL grant for the cluster proxy to `192.168.1.0/24` (tag-scoped, 015 pattern — the blocking prerequisite); verify the egress Service reaches `TailscaleEgressSvcReady=true`; **G3**: somers `unpoller_*` series flow + per-router isolation (one router unreachable → only its series stop); **G4**: unauthorized-namespace probe denied; record tun slot 4/6 against the T001 snapshot
 
 **Checkpoint**: Both routers' telemetry live; the somers path explicit and negative-tested.

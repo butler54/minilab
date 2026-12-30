@@ -1,0 +1,6 @@
+apiVersion: v2
+name: unifi-poller
+description: UniFi router network telemetry — a single unpoller instance polling both UniFi controllers (tokyo-brunch direct, somers via the tailscale subnet-route egress path) into the stack Prometheus (feature 018)
+type: application
+version: 0.1.0
+appVersion: "v5.15.1"

@@ -1,0 +1,47 @@
+# Feature 018: UniFi router telemetry. One unpoller instance polls BOTH
+# controllers. Secrets (per-router local API keys) arrive via the
+# values-secrets flow — never in Git. See
+# specs/018-unifi-router-telemetry/contracts/unifi-poller-contract.md.
+
+global:
+  unifi:
+    enabled: true
+
+poller:
+  image:
+    # Pinned exact tag + index digest (research: upstream releases ~2 days;
+    # re-pin deliberately). Digest takes precedence over the tag.
+    repository: ghcr.io/unpoller/unpoller
+    tag: "v5.15.1"
+    digest: sha256:cbb873ed8d234f317f605e0ed507ae0d2e809fdccbf928cf03ffdc8bb2524f2e
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  metricsPort: 9130
+
+# Controllers — bare HTTPS URLs (UniFi OS is picky about the :8443 suffix;
+# research A5). accessPath: direct = LAN-reachable, no extra machinery;
+# subnetRoute = rendered through the tailscale egress path (ProxyClass
+# acceptRoutes + tailnet-ip Service, contract §4).
+controllers:
+  tokyo-brunch:
+    url: https://192.168.4.1
+    accessPath: direct
+  somers:
+    # Bare service name; the template appends .<namespace>.svc (values files
+    # are not templated — live-learned).
+    url: https://somers
+    accessPath: subnetRoute
+    tailnetIp: 192.168.1.1
+    proxyPorts: [443]
+
+secretStore:
+  name: vault-backend
+  kind: ClusterSecretStore
+
+oauth:
+  refreshInterval: 5m0s
+  remoteKeys:
+    tokyo-brunch: secret/data/hub/unifi-tokyo-brunch
+    somers: secret/data/hub/unifi-somers
