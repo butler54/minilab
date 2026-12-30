@@ -118,3 +118,9 @@ Phase 1 → Phase 2 → US1 (T007–T008) → **STOP** — the structure is live
 - LIVE tasks need `oc` (kube:admin) + laptop access to `events.pagerduty.com`; they verify, never mutate outside Git.
 - ✍ T007 marks the operator-external step (PD console + vault seeding), house convention.
 - Commit after each task or logical group; merge to `main` happens once, at T008.
+
+---
+
+## Phase 6: Convergence
+
+- [X] T015 Update the stale PagerDuty docs to the shipped per-service structure — `charts/observability-config/README.md` (the "Alertmanager to PagerDuty" component bullet still says "single PagerDuty receiver and default route" / "the routing key", and the `pagerduty.*` configuration-table row still says "the PagerDuty routing key") and root `README.md` (the "Alerting" bullet still says "The PagerDuty routing key is loaded from Vault" in the singular) — to describe two receivers (`pagerduty-minilab`/`pagerduty-nas`), the `domain`-label routes (external→nas, everything else→minilab), and the two per-service vault records per FR-001, FR-005 (partial)

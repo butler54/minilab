@@ -7,7 +7,7 @@ Configures the Cluster Observability Operator (COO) dashboarding and alerting fo
 - **Monitoring `UIPlugin`**: enables the Red Hat build of Perses in the OpenShift console under `Observe > Dashboards (Perses)`. Disabled by default (`uiPlugin.enabled: false`) — the plugin Deployment and Perses are usage-only on this SNO and COO garbage-collects both while the plugin is absent. Re-enable with `uiPlugin.enabled: true` (e.g. in `overrides/values-observability.yaml`).
 - **`MonitoringStack`**: one lightweight Prometheus (plus Thanos and Alertmanager) used to scrape external Prometheus exporters and evaluate alert rules; 30-day retention, persistent storage on the pattern's LVMS class.
 - **Perses datasources and dashboards**: COO's operator-managed `accelerators-thanos-querier-datasource` supplies authenticated platform metrics in the COO project; this chart supplies the pattern-local Prometheus datasource for external components. `PersesDashboard` resources are managed as code in this chart.
-- **Alertmanager to PagerDuty**: single PagerDuty receiver and default route delivered through the operator-native config Secret (`alertmanager-<stack>` with `alertmanager.yaml`, rendered by the ExternalSecret with the routing key templated from Vault — never in Git).
+- **Alertmanager to PagerDuty**: per-service receivers and domain routing (feature 017) delivered through the operator-native config Secret (`alertmanager-<stack>` with `alertmanager.yaml`, rendered by the ExternalSecret with each service's routing key templated from Vault — never in Git). `domain="external"` alerts route to the NAS service; everything else to the minilab service.
 - **RBAC**: Perses viewer/editor role bindings to OpenShift groups for controlled access.
 
 ## Configuration Surface
@@ -24,7 +24,7 @@ Configures the Cluster Observability Operator (COO) dashboarding and alerting fo
 | `global.observability.dashboards` | Additional `PersesDashboard` definitions (Dashboards-as-Code) |
 | `global.observability.alertRules` | Additional `PrometheusRule` definitions |
 | `global.observability.rbac.viewerGroup` / `editorGroup` | OpenShift groups granted Perses viewer/editor roles |
-| `pagerduty.*` | External-secret mapping for the PagerDuty routing key |
+| `pagerduty.*` | Per-service PagerDuty dials: `minilab.remoteKey` / `nas.remoteKey` vault paths + `refreshInterval` (feature 017) |
 
 ## In-cluster workload opt-in contract (feature 016)
 
