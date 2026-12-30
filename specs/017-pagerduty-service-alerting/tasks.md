@@ -18,7 +18,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Baseline on branch `017-pagerduty-service-alerting`: run `make validate-observability` + `make test-static` (green before any edit); snapshot the live Alertmanager config and the rules SHA for the G4 no-change diff per quickstart G0 (`/tmp/am-before.yaml`, `git rev-parse HEAD`)
+- [X] T001 Baseline on branch `017-pagerduty-service-alerting`: run `make validate-observability` + `make test-static` (green before any edit); snapshot the live Alertmanager config and the rules SHA for the G4 no-change diff per quickstart G0 (`/tmp/am-before.yaml`, `git rev-parse HEAD`)
 
 ---
 
@@ -26,11 +26,11 @@
 
 **⚠️ CRITICAL**: the values-secrets records and chart dials gate the AM template work and the operator's vault seeding.
 
-- [ ] T002 [P] Restructure `values-secret.yaml.template`: replace the single `pagerduty-routing-key` entry with `pagerduty-minilab` and `pagerduty-nas` (each `vaultPrefixes: [global]`, field `key`, `onMissingValue: prompt`, `validatedPatternDefaultPolicy` — contract §2)
-- [ ] T003 [P] Restructure `charts/observability-config/values.yaml` `pagerduty` block: `refreshInterval: 2m0s` + `minilab.remoteKey: secret/data/global/pagerduty-minilab` + `nas.remoteKey: secret/data/global/pagerduty-nas`; drop the dead `secretName` dial (research D2)
-- [ ] T004 [P] Rewrite `charts/observability-config/templates/external-secret.yaml` AM config template per contract §3: two receivers (`pagerduty-minilab`/`pagerduty-nas`, each `routing_key: {{ .minilab_key }}`/`{{ .nas_key }}` + `send_resolved: true`), root route default→minilab, child route matcher `domain = "external"`→nas (`continue: false`); ExternalSecret `data` maps both per-service remoteRefs; grouping/timing/inhibition byte-for-byte unchanged
-- [ ] T005 Update `tests/test-observability-alerts.sh` per contract §6: exactly two receivers with the per-service names; root→minilab + external-matcher→nas route assertions; both `{{ .minilab_key }}`/`{{ .nas_key }}` templating refs + both data remoteRefs; NO legacy `{{ .routing_key }}`/`pagerduty-routing-key` residue anywhere in the render; both values-secret template entries present and legacy entry absent; existing three-PrometheusRule assertions untouched; negative self-check (temporarily break one assertion, verify the suite fails, revert)
-- [ ] T006 Checkpoint: `make validate-observability` + `make test-static` green with all foundational changes
+- [X] T002 [P] Restructure `values-secret.yaml.template`: replace the single `pagerduty-routing-key` entry with `pagerduty-minilab` and `pagerduty-nas` (each `vaultPrefixes: [global]`, field `key`, `onMissingValue: prompt`, `validatedPatternDefaultPolicy` — contract §2)
+- [X] T003 [P] Restructure `charts/observability-config/values.yaml` `pagerduty` block: `refreshInterval: 2m0s` + `minilab.remoteKey: secret/data/global/pagerduty-minilab` + `nas.remoteKey: secret/data/global/pagerduty-nas`; drop the dead `secretName` dial (research D2)
+- [X] T004 [P] Rewrite `charts/observability-config/templates/external-secret.yaml` AM config template per contract §3: two receivers (`pagerduty-minilab`/`pagerduty-nas`, each `routing_key: {{ .minilab_key }}`/`{{ .nas_key }}` + `send_resolved: true`), root route default→minilab, child route matcher `domain = "external"`→nas (`continue: false`); ExternalSecret `data` maps both per-service remoteRefs; grouping/timing/inhibition byte-for-byte unchanged
+- [X] T005 Update `tests/test-observability-alerts.sh` per contract §6: exactly two receivers with the per-service names; root→minilab + external-matcher→nas route assertions; both `{{ .minilab_key }}`/`{{ .nas_key }}` templating refs + both data remoteRefs; NO legacy `{{ .routing_key }}`/`pagerduty-routing-key` residue anywhere in the render; both values-secret template entries present and legacy entry absent; existing three-PrometheusRule assertions untouched; negative self-check (temporarily break one assertion, verify the suite fails, revert)
+- [X] T006 Checkpoint: `make validate-observability` + `make test-static` green with all foundational changes
 
 ---
 
