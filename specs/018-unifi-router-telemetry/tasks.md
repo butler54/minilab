@@ -46,7 +46,7 @@
 - [X] T008 [P] [US1] Create `charts/unifi-poller/templates/service.yaml` (port `metrics` :9130) and `charts/unifi-poller/templates/servicemonitor.yaml` (labeled `app.kubernetes.io/part-of: minilab-observability`, endpoint port `metrics`, global dial — the 016 opt-in contract)
 - [X] T009 [US1] Extend `tests/test-unifi-poller.sh` with the US1 assertions (contract §6): one Deployment with both controllers' env; bare controller URLs; `UP_INFLUXDB_DISABLE=true`; image tag AND digest; pinned resources; ServiceMonitor labels; ExternalSecret remoteKey mapping; both values-secret template entries
 - [X] T010 [US1] Static gates green: `bash tests/test-unifi-poller.sh` + `make test-static`
-- [ ] T011 [US1] **LIVE** (quickstart G1 + G2a): G0 vault preflight (both `unifi-*` records present — ✍ operator has created the console API keys and seeded vault); merge to `main` per the house flow; hard-refresh; verify the app Syncs, the Deployment runs, the poller `up == 1`, and `unpoller_*` series exist for **tokyo-brunch** (per-controller labels); record somers' expected absence
+- [x] T011 [US1] **LIVE** (quickstart G1 + G2a): G0 vault preflight (both `unifi-*` records present — ✍ operator has created the console API keys and seeded vault); merge to `main` per the house flow; hard-refresh; verify the app Syncs, the Deployment runs, the poller `up == 1`, and `unpoller_*` series exist for **tokyo-brunch** (per-controller labels); record somers' expected absence
 
 **Checkpoint**: US1 live — tokyo-brunch telemetry flowing into the stack.
 
@@ -62,7 +62,7 @@
 - [X] T013 [P] [US2] Update the tun-pool accounting note in `charts/tailscale-config/values.yaml` (4/6 slots after the somers proxy; comment-only change, no template change)
 - [X] T014 [US2] Extend `tests/test-unifi-poller.sh` with the US2 assertions (contract §6): subnetRoute mode renders ProxyClass (acceptRoutes) + egress Service (tailnet-ip, proxy-class, port 443) + netpol with exactly the `unifi-poller` allow-list; the direct controller renders none of these; negative self-check (break the netpol peer, verify the suite fails, revert)
 - [X] T015 [US2] Static gates green
-- [ ] T016 [US2] **LIVE** ✍ (quickstart G0-ACL + G3 + G4): operator adds the tailnet ACL grant for the cluster proxy to `192.168.1.0/24` (tag-scoped, 015 pattern — the blocking prerequisite); verify the egress Service reaches `TailscaleEgressSvcReady=true`; **G3**: somers `unpoller_*` series flow + per-router isolation (one router unreachable → only its series stop); **G4**: unauthorized-namespace probe denied; record tun slot 4/6 against the T001 snapshot
+- [x] T016 [US2] **LIVE** ✍ (quickstart G0-ACL + G3 + G4): operator adds the tailnet ACL grant for the cluster proxy to `192.168.1.0/24` (tag-scoped, 015 pattern — the blocking prerequisite); verify the egress Service reaches `TailscaleEgressSvcReady=true`; **G3**: somers `unpoller_*` series flow + per-router isolation (one router unreachable → only its series stop); **G4**: unauthorized-namespace probe denied; record tun slot 4/6 against the T001 snapshot
 
 **Checkpoint**: Both routers' telemetry live; the somers path explicit and negative-tested.
 
