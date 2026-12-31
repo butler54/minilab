@@ -15,6 +15,7 @@ fail = []
 
 # Derive expected vault paths from the seed template (single source of truth).
 seed = yaml.safe_load(open(os.path.join(root, "values-secret.yaml.template")))
+raw_seed = open(os.path.join(root, "values-secret.yaml.template")).read()
 expected_key = {}
 for entry in seed.get("secrets", []):
     name = entry.get("name", "")
@@ -22,6 +23,12 @@ for entry in seed.get("secrets", []):
     if prefixes and name.startswith("openshell"):
         expected_key[name] = prefixes[0]
 assert len(expected_key) == 6, f"expected 6 openshell vault entries (KC pair retired at 013 Commit C), got {len(expected_key)}"
+
+# Remediated 2026-12-31 (017 blanking incident root cause): vault_utils
+# "prompt" mode ALWAYS getpass-prompts (even with the value set) and a bare
+# Enter blanks the record. Operator-issued keys use "error" mode (silent
+# load, loud failure on empty). Prompt mode is banned in this template.
+assert "onMissingValue: prompt" not in raw_seed, "values-secret template contains onMissingValue: prompt (banned — see template header comment)"
 
 # (ExternalSecret template -> its openshell-<name> secret)
 expected = {
