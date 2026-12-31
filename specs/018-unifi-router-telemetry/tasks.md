@@ -77,8 +77,8 @@
 - [x] T017 [P] [US3] Extend `charts/observability-config/templates/perses-dashboards.yaml` (external-components) with per-router panels gated on `global.unifi.enabled`: availability stat (poller `up` + unpoller series presence, 016 A9 down-is-normal semantics), uptime (`unpoller_device_uptime_seconds`), site health (`unpoller_site_*`), client counts — filtered on unpoller's per-controller/site labels (verify exact series against the live poller first)
 - [x] T018 [P] [US3] Add the poller's config-reference section to `charts/unifi-poller/README.md` (dials, both access paths, the G0 operator prerequisite chain, the image re-pin cadence note)
 - [x] T019 [P] [US3] Extend `tests/test-unifi-poller.sh` with the dashboard assertions (panels render gated on `global.unifi.enabled`, datasource + target-label filtering)
-- [ ] T020 [US3] **LIVE** (quickstart G5): Perses external-components shows both routers populated; node budget check (poller requests pinned, budget otherwise unchanged); full `make test-static`; reproducibility check (hard-refresh + resync → identical state); record the inherited-`ExternalTargetDown` observation (FR-011)
-- [ ] T021 Final sweep: quickstart runlog appended with all gate evidence; spec checklist re-validated; all work committed and pushed on `main`; feature ready for closeout
+- [x] T020 [US3] **LIVE** (quickstart G5): Perses external-components shows both routers populated; node budget check (poller requests pinned, budget otherwise unchanged); full `make test-static`; reproducibility check (hard-refresh + resync → identical state); record the inherited-`ExternalTargetDown` observation (FR-011)
+- [x] T021 Final sweep: quickstart runlog appended with all gate evidence; spec checklist re-validated; all work committed and pushed on `main`; feature ready for closeout
 
 ---
 

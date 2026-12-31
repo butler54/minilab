@@ -94,3 +94,36 @@ oc run g4 -n default --image=curlimages/curl:latest --restart=Never --command --
 - Alerting for router telemetry remains the deferred alerting-design work
   (inherited `ExternalTargetDown` coverage of the poller series is an
   observation to record, not a change).
+
+## Runlog — 2026-12-31 (live gate evidence)
+
+- **G0**: both vault records seeded (operator API keys; len-32 verified,
+  existence-only). Root-caused + remediated the `onMissingValue: prompt`
+  vault-blanking bug along the way (template now `error` mode, test-asserted).
+- **G1**: merged to `main` (commits `7715481`..`d43ac3c`); unifi-poller app
+  Synced/Healthy; Deployment Running; keys synced via ExternalSecret.
+  Live-learned fix: the egress Service's operator-rewritten `externalName`
+  needed `ignoreDifferences` (016 G6 precedent, commit `5986ec3`).
+- **G2**: `up{job="unifi-poller"} == 1`; 287 `unpoller_*` metrics;
+  BOTH controllers reporting (`source=https://192.168.4.1` ×3 devices,
+  `source=https://somers.unifi-poller.svc` ×1 device, uptime 54205s).
+  Live-learned fix: ServiceMonitor must be `monitoring.rhobs/v1` — the
+  classic `monitoring.coreos.com/v1` flavor is un-watched on this cluster
+  (commit `b4487e9`; also revived the silently dead 006 openshell-gateway SM).
+- **G0-ACL**: no new tailnet ACL grant needed — the 015/016 grants already
+  cover the cluster proxy to `192.168.1.0/24`; somers polled on first deploy.
+- **G3**: somers series flowing through the subnet-route egress
+  (`TailscaleProxyReady`); per-router isolation visible in the `source` label
+  split.
+- **G4**: netpol negative verified live — probe from `minilab-observability`
+  (unauthorized) timed out; from `unifi-poller` connected (HTTP 400 =
+  TCP-level pass). Tun slots: 4/6 (nas, donnager-linux, homeassistant,
+  somers proxy — operator-managed endpointslices).
+- **G5**: Perses external-components converged with 5 unifi panels
+  (Synced/Healthy); `make test-static` green (28 suites); node budget: poller
+  pinned 100m/128Mi, actual 24m/24Mi, node CPU requests 64%; reproducibility:
+  hard-refresh + resync → identical object-state hash, apps Synced/Healthy.
+- **FR-011 observation**: the inherited selectorless `ExternalTargetDown`
+  (`up == 0`, 5m, critical → PagerDuty) now covers the unifi-poller target —
+  same accepted posture as 016 audit E1; scoping stays with the deferred
+  alerting-design work. No alerting changes made (FR-011).
