@@ -246,6 +246,14 @@ clusterGroup:
       # Feature 018: single unpoller polling both UniFi controllers
       # (tokyo-brunch direct, somers via the subnet-route egress path).
       path: charts/unifi-poller
+      # 016 G6 precedent: the tailscale operator rewrites the egress
+      # Service's spec.externalName (placeholder -> ts-*.svc) at runtime;
+      # operator-owned, ignored (jsonPointers — jqPath is CRD-pruned).
+      ignoreDifferences:
+      - group: ""
+        kind: Service
+        jsonPointers:
+        - /spec/externalName
       annotations:
         argocd.argoproj.io/sync-wave: "+3"
     tailscale:
