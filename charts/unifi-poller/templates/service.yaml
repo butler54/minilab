@@ -16,7 +16,12 @@ spec:
 ---
 # 016 opt-in contract: the resource gate. The namespace gate is the
 # `monitoring.rhobs/stack: minilab` label on the namespace (values-prod).
-apiVersion: monitoring.coreos.com/v1
+# 018 live-learned: the stack's Prometheus selects the rhobs API-group
+# flavor of ServiceMonitor (monitoring.rhobs/v1) — the classic
+# monitoring.coreos.com/v1 CRD also exists on this cluster but NOTHING
+# watches it (the 006-era openshell-gateway SM has been silently
+# un-scraped for this reason; same fix applied there).
+apiVersion: monitoring.rhobs/v1
 kind: ServiceMonitor
 metadata:
   name: unifi-poller

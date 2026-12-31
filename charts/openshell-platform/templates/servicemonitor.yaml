@@ -4,7 +4,11 @@
 # (openshell ns carries it) and resources labeled
 # `app.kubernetes.io/part-of: minilab-observability`.
 # Selector matches the chart-name label so it is release-name independent.
-apiVersion: monitoring.coreos.com/v1
+# 018 live-learned (latent 006 bug): the stack's Prometheus selects the
+# rhobs API-group flavor (monitoring.rhobs/v1); the classic
+# monitoring.coreos.com/v1 SM rendered here was never scraped — the
+# openshell-gateway series have been silently absent.
+apiVersion: monitoring.rhobs/v1
 kind: ServiceMonitor
 metadata:
   name: openshell-gateway
