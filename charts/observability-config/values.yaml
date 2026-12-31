@@ -17,6 +17,11 @@ global:
     tailnetTargets: []
     dashboards: []
     alertRules: []
+    # Feature 018: UniFi router telemetry panels on the external-components
+    # dashboard. The poller app is a separate Helm release (its own
+    # global.unifi.enabled); this chart gates its own panels here.
+    unifi:
+      enabled: false
     rbac:
       viewerGroup: ""
       editorGroup: ""

@@ -96,4 +96,29 @@ print("app" if "unifi-poller" in p.get("applications", {}) else "noapp")' "$root
 echo "$prod" | head -1 | grep -qx 'minilab' || { echo "values-prod unifi-poller namespace must carry the stack label (016 ns gate)"; exit 1; }
 echo "$prod" | tail -1 | grep -qx 'app' || { echo "values-prod must declare the unifi-poller application"; exit 1; }
 
+# --- US3: dashboard panels (external-components, T017) -----------------------
+obs="$root/charts/observability-config"
+obsvals="$root/overrides/values-observability.yaml"
+obs_render() { helm template obs-config "$obs" -f "$root/values-global.yaml" -f "$obsvals" -n minilab-observability "$@"; }
+# Gate off (chart default) → no unifi panels render.
+off=$(helm template obs-config "$obs" -f "$root/values-global.yaml" -n minilab-observability 2>/dev/null | grep -c "unifiPollerAvailability" || true)
+[ "$off" = "0" ] || { echo "unifi panels must not render when global.observability.unifi.enabled is default(false)"; exit 1; }
+# Gate on (committed override) → panels + layout refs render on external-components.
+dash=$(obs_render | yq e 'select(.kind == "PersesDashboard" and .metadata.name == "external-components")' -)
+[ -n "$dash" ] || { echo "external-components dashboard missing from observability-config render"; exit 1; }
+for p in unifiPollerAvailability unifiControllers unifiDeviceUptime unifiClients unifiSiteHealth; do
+  echo "$dash" | yq e ".spec.config.panels | has(\"$p\")" - | grep -qx 'true' \
+    || { echo "dashboard missing panel: $p"; exit 1; }
+  refs=$(echo "$dash" | yq e '[.spec.config.layouts[].spec.items[].content."$ref"] | join(",")' -)
+  echo "$refs" | grep -q "#/spec/panels/$p" \
+    || { echo "dashboard layout missing \$ref for panel: $p"; exit 1; }
+done
+# Datasource + target filtering: every unifi query uses the external datasource
+# and the unpoller/up series (no unfiltered `up`).
+nq=$(echo "$dash" | yq e '[.spec.config.panels.unifiPollerAvailability.spec.queries[], .spec.config.panels.unifiControllers.spec.queries[]] | length' -)
+nds=$(echo "$dash" | yq e '([.spec.config.panels.unifiPollerAvailability.spec.queries[]] + [.spec.config.panels.unifiControllers.spec.queries[]]) | map(.spec.plugin.spec.datasource.name) | map(select(. == "minilab-stack")) | length' -)
+[ "$nq" = "$nds" ] || { echo "unifi panels must use the minilab-stack (external) datasource, got $nds/$nq"; exit 1; }
+echo "$dash" | yq e '.spec.config.panels.unifiPollerAvailability.spec.queries[0].spec.plugin.spec.query' - | grep -q 'up{job="unifi-poller"}' \
+  || { echo "availability panel must filter on job=unifi-poller"; exit 1; }
+
 printf 'unifi poller validation passed\n'

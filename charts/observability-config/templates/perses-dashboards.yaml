@@ -515,6 +515,126 @@ spec:
                   query: time() - process_start_time_seconds{target="homeassistant"}
 {{- end }}
 {{- end }}
+{{- if $obs.unifi.enabled }}
+      # Feature 018: UniFi router telemetry panels. The poller app is a
+      # separate Helm release (its own global.unifi.enabled); this chart
+      # gates its panels on global.observability.unifi.enabled, enabled in
+      # overrides/values-observability.yaml. Series/labels verified against
+      # the live poller: source, name, type, site_name, subsystem.
+      unifiPollerAvailability:
+        kind: Panel
+        spec:
+          display:
+            # 016 A9 semantics: down is a NORMAL state for a single-instance
+            # poller — reads as availability percentage, never an error.
+            name: "UniFi Poller Availability"
+          plugin:
+            kind: StatChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: avg_over_time(up{job="unifi-poller"}[$interval]) * 100
+      unifiControllers:
+        kind: Panel
+        spec:
+          display:
+            name: "Controller Up (per router)"
+          plugin:
+            kind: StatChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  # 0/1 per source: tokyo-brunch (direct LAN) and somers
+                  # (subnet-route egress) — one router unreachable stops
+                  # only its series (T016 G3 isolation).
+                  query: unpoller_controller_up
+      unifiDeviceUptime:
+        kind: Panel
+        spec:
+          display:
+            name: "Device Uptime (per router)"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: unpoller_device_uptime_seconds
+      unifiClients:
+        kind: Panel
+        spec:
+          display:
+            name: "Client Counts (by subsystem)"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: sum by (source, subsystem) (unpoller_site_users)
+      unifiSiteHealth:
+        kind: Panel
+        spec:
+          display:
+            name: "Site Health (adopted / disconnected / pending)"
+          plugin:
+            kind: TimeSeriesChart
+            spec: {}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: unpoller_site_adopted
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: unpoller_site_disconnected
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  datasource:
+                    kind: PrometheusDatasource
+                    name: {{ $ds.external.name | quote }}
+                  query: unpoller_site_pending
+{{- end }}
     layouts:
     - kind: Grid
       spec:
@@ -596,6 +716,38 @@ spec:
           content:
             $ref: "#/spec/panels/haUptime"
 {{- end }}
+{{- end }}
+{{- if $obs.unifi.enabled }}
+        - x: 0
+          y: 40
+          width: 12
+          height: 4
+          content:
+            $ref: "#/spec/panels/unifiPollerAvailability"
+        - x: 12
+          y: 40
+          width: 12
+          height: 4
+          content:
+            $ref: "#/spec/panels/unifiControllers"
+        - x: 0
+          y: 44
+          width: 12
+          height: 6
+          content:
+            $ref: "#/spec/panels/unifiDeviceUptime"
+        - x: 12
+          y: 44
+          width: 12
+          height: 6
+          content:
+            $ref: "#/spec/panels/unifiClients"
+        - x: 0
+          y: 50
+          width: 24
+          height: 6
+          content:
+            $ref: "#/spec/panels/unifiSiteHealth"
 {{- end }}
     duration: 1h
 ---

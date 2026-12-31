@@ -34,6 +34,10 @@ global:
         insecureSkipVerify: true
     dashboards: []
     alertRules: []
+    # Feature 018: unifi-poller (both routers) is deployed — render the
+    # external-components UniFi panels.
+    unifi:
+      enabled: true
     rbac:
       viewerGroup: ""
       editorGroup: ""
