@@ -1,0 +1,67 @@
+{{- if .Values.global.unifi.enabled }}
+{{- $poller := .Values.poller }}
+# Feature 018: the single unpoller workload polling BOTH controllers.
+# Env-configured per upstream v2+ docs; InfluxDB output disabled
+# (Prometheus-only, FR-006); bare controller URLs (research A5).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unifi-poller
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: unifi-poller
+    app.kubernetes.io/part-of: minilab-observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: unifi-poller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: unifi-poller
+    spec:
+      containers:
+      - name: unpoller
+        image: "{{ $poller.image.repository }}:{{ $poller.image.tag }}@{{ $poller.image.digest }}"
+        env:
+        - name: UP_INFLUXDB_DISABLE
+          value: "true"
+        - name: UP_PROMETHEUS_HTTP_LISTEN
+          value: "0.0.0.0:{{ $poller.metricsPort }}"
+        # Controller 0: tokyo-brunch (direct LAN — FR-002).
+        - name: UP_UNIFI_CONTROLLER_0_URL
+          value: {{ index .Values.controllers "tokyo-brunch" "url" | quote }}
+        - name: UP_UNIFI_CONTROLLER_0_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: unifi-api-keys
+              key: tokyo-brunch
+        # Controller 1: somers (via the subnet-route egress Service DNS — FR-003).
+        - name: UP_UNIFI_CONTROLLER_1_URL
+          value: {{ printf "%s.%s.svc" .Values.controllers.somers.url .Release.Namespace | quote }}
+        - name: UP_UNIFI_CONTROLLER_1_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: unifi-api-keys
+              key: somers
+        ports:
+        - name: metrics
+          containerPort: {{ $poller.metricsPort }}
+        readinessProbe:
+          httpGet:
+            path: /metrics
+            port: metrics
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /metrics
+            port: metrics
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        resources:
+          requests:
+            cpu: {{ $poller.resources.requests.cpu }}
+            memory: {{ $poller.resources.requests.memory }}
+{{- end }}

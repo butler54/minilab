@@ -1,0 +1,57 @@
+{{- if .Values.global.unifi.enabled }}
+{{- $somers := .Values.controllers.somers }}
+{{- if eq $somers.accessPath "subnetRoute" }}
+# Feature 018: the OFFICIAL subnet-route egress path (research A1/D3,
+# contract §4). The ProxyClass makes the operator proxy accept advertised
+# subnet routes; the Service targets the IP behind the existing
+# 192.168.1.0/24 route (owner-confirmed). Live-verified: operator 1.104.7's
+# ProxyClass CRD carries spec.tailscale.acceptRoutes.
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: unifi-accept-routes
+  namespace: tailscale
+spec:
+  tailscale:
+    acceptRoutes: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: somers
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    tailscale.com/tailnet-ip: {{ $somers.tailnetIp | quote }}
+    tailscale.com/proxy-class: unifi-accept-routes
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+  {{- range $somers.proxyPorts }}
+  - name: port-{{ . }}
+    port: {{ . }}
+  {{- end }}
+---
+# Ingress allow-list on the operator proxy pod (015 posture): ONLY the
+# poller's namespace may dial somers through this proxy. Selector labels
+# are set by the operator on standalone Service proxies (verified 1.104.7).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-proxy-somers
+  namespace: tailscale
+spec:
+  podSelector:
+    matchLabels:
+      tailscale.com/parent-resource-type: svc
+      tailscale.com/parent-resource: somers
+      tailscale.com/parent-resource-ns: {{ .Release.Namespace }}
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}

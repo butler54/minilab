@@ -1,0 +1,34 @@
+{{- if .Values.global.unifi.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: unifi-poller
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: unifi-poller
+    app.kubernetes.io/part-of: minilab-observability
+spec:
+  selector:
+    app.kubernetes.io/name: unifi-poller
+  ports:
+  - name: metrics
+    port: {{ .Values.poller.metricsPort }}
+---
+# 016 opt-in contract: the resource gate. The namespace gate is the
+# `monitoring.rhobs/stack: minilab` label on the namespace (values-prod).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: unifi-poller
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: minilab-observability
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: unifi-poller
+  endpoints:
+  - port: metrics
+{{- end }}
