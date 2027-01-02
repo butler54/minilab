@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+chart="$root/charts/tailscale-exporter"
+values="$root/values-global.yaml"
+
+render() { helm template tailscale-exporter "$chart" -f "$values" -n tailscale-exporter "$@"; }
+
+# --- §1: master gate ---------------------------------------------------------
+# Gate off => the chart renders ZERO objects (FR-001 master switch).
+n_off=$(render --set global.tailscaleExporter.enabled=false 2>/dev/null | grep -c "^kind:" || true)
+[ "$n_off" = "0" ] || { echo "gate off must render nothing, got $n_off objects"; exit 1; }
+
+rendered=$(render)
+
+# --- §2: provenance ----------------------------------------------------------
+# Vendored from the pinned upstream tag with the provenance header intact.
+grep -q 'adinhodovic/tailscale-exporter' "$chart/Chart.yaml" \
+  || { echo "Chart.yaml missing the upstream repo provenance header"; exit 1; }
+grep -q 'tag 0.8.0' "$chart/Chart.yaml" \
+  || { echo "Chart.yaml missing the upstream tag provenance"; exit 1; }
+grep -q '^version: 0.6.0' "$chart/Chart.yaml" \
+  || { echo "Chart.yaml must carry the upstream chart version 0.6.0"; exit 1; }
+
+# --- §3: image pin -----------------------------------------------------------
+# Default render: digest-pinned ghcr reference (operator fills the placeholder
+# once the containers-repo image exists — the pattern never references the
+# upstream registry).
+dep=$(echo "$rendered" | yq e 'select(.kind == "Deployment" and .metadata.name == "tailscale-exporter")' -)
+[ -n "$dep" ] || { echo "Deployment tailscale-exporter missing"; exit 1; }
+img=$(echo "$dep" | yq e '.spec.template.spec.containers[0].image' -)
+[ "$img" = "ghcr.io/butler54/tailscale-exporter@sha256:PLACEHOLDER_FILL_AFTER_IMAGE_BUILD" ] \
+  || { echo "image must be the digest-pinned ghcr reference with the operator placeholder, got: $img"; exit 1; }
+# Digest takes precedence: an overriding tag is ignored while digest is set.
+dighash=$(printf 'a%.0s' {1..64})
+prec=$(render --set image.digest="sha256:${dighash}" --set image.tag=9.9.9)
+pimg=$(echo "$prec" | yq e 'select(.kind == "Deployment") | .spec.template.spec.containers[0].image' -)
+[ "$pimg" = "ghcr.io/butler54/tailscale-exporter@sha256:${dighash}" ] \
+  || { echo "digest must take precedence over the tag, got: $pimg"; exit 1; }
+# No digest => the tag path renders (upstream behavior preserved).
+tagr=$(render --set image.digest="" --set image.tag=0.8.0)
+timg=$(echo "$tagr" | yq e 'select(.kind == "Deployment") | .spec.template.spec.containers[0].image' -)
+[ "$timg" = "ghcr.io/butler54/tailscale-exporter:0.8.0" ] \
+  || { echo "empty digest must fall back to the tag reference, got: $timg"; exit 1; }
+# Zero upstream-registry references anywhere in the render.
+n_bad=$(echo "$rendered" | grep -ciE 'docker\.io|adinhodovic' || true)
+[ "$n_bad" = "0" ] || { echo "render must contain zero docker.io/adinhodovic references, got $n_bad"; exit 1; }
+
+# --- §4: credentials (fail-closed chain) -------------------------------------
+# values-secret template carries the dedicated OAuth record in error mode
+# (prompt mode is banned repo-wide) — FR-005/FR-006.
+vst="$root/values-secret.yaml.template"
+vst_err=$(python3 -c '
+import sys, yaml
+recs = yaml.safe_load(open(sys.argv[1]))["secrets"]
+r = next((s for s in recs if s["name"] == "tailscale-exporter-oauth"), None)
+if r is None:
+    sys.exit("record missing")
+modes = sorted(f.get("onMissingValue") for f in r["fields"])
+names = sorted(f["name"] for f in r["fields"])
+sys.exit(0 if modes == ["error", "error"] and names == ["client-id", "client-secret"] else 1)' "$vst" 2>/dev/null) \
+  || { echo "values-secret template must carry tailscale-exporter-oauth (client-id/client-secret, onMissingValue: error)"; exit 1; }
+prompt=$(python3 -c '
+import sys, yaml
+recs = yaml.safe_load(open(sys.argv[1]))["secrets"]
+print(any(f.get("onMissingValue") == "prompt" for s in recs for f in s["fields"]))' "$vst" 2>/dev/null)
+[ "$prompt" = "False" ] || { echo "onMissingValue: prompt is banned (017 remediation)"; exit 1; }
+# ExternalSecret -> Secret -> Deployment env secretKeyRef names must match.
+es=$(echo "$rendered" | yq e 'select(.kind == "ExternalSecret" and .metadata.name == "tailscale-exporter-oauth-es")' -)
+[ -n "$es" ] || { echo "ExternalSecret tailscale-exporter-oauth-es missing"; exit 1; }
+echo "$es" | yq e '.spec.target.name' - | grep -qx 'tailscale-exporter-oauth' \
+  || { echo "ExternalSecret must target Secret tailscale-exporter-oauth"; exit 1; }
+echo "$es" | yq e '.spec.data[] | select(.secretKey == "client-id") | .remoteRef.key' - | grep -qx 'secret/data/hub/tailscale-exporter-oauth' \
+  || { echo "client-id remoteRef key must be secret/data/hub/tailscale-exporter-oauth"; exit 1; }
+echo "$es" | yq e '.spec.data[] | select(.secretKey == "client-id") | .remoteRef.property' - | grep -qx 'client-id' \
+  || { echo "client-id remoteRef property must be client-id"; exit 1; }
+echo "$es" | yq e '.spec.data[] | select(.secretKey == "client-secret") | .remoteRef.key' - | grep -qx 'secret/data/hub/tailscale-exporter-oauth' \
+  || { echo "client-secret remoteRef key must be secret/data/hub/tailscale-exporter-oauth"; exit 1; }
+echo "$es" | yq e '.spec.data[] | select(.secretKey == "client-secret") | .remoteRef.property' - | grep -qx 'client-secret' \
+  || { echo "client-secret remoteRef property must be client-secret"; exit 1; }
+echo "$dep" | yq e '.spec.template.spec.containers[0].env[] | select(.name == "TAILSCALE_TAILNET") | .value' - | grep -qx 'story-beta.ts.net' \
+  || { echo "TAILSCALE_TAILNET must be the plain tailnet name story-beta.ts.net"; exit 1; }
+for f in TAILSCALE_OAUTH_CLIENT_ID:client-id TAILSCALE_OAUTH_CLIENT_SECRET:client-secret; do
+  env_name=${f%%:*}; key=${f##*:}
+  ref=$(echo "$dep" | yq e ".spec.template.spec.containers[0].env[] | select(.name == \"$env_name\") | .valueFrom.secretKeyRef" -)
+  echo "$ref" | grep -q . || { echo "$env_name must come from the synced Secret (secretKeyRef)"; exit 1; }
+  echo "$ref" | yq e '.name' - | grep -qx 'tailscale-exporter-oauth' \
+    || { echo "$env_name secretKeyRef must name Secret tailscale-exporter-oauth"; exit 1; }
+  echo "$ref" | yq e '.key' - | grep -qx "$key" \
+    || { echo "$env_name secretKeyRef key must be $key (matching the ExternalSecret secretKey)"; exit 1; }
+done
+
+# --- §5: monitoring wiring (rhobs flavor, 018 lesson) ------------------------
+sm=$(echo "$rendered" | yq e 'select(.kind == "ServiceMonitor")' -)
+[ -n "$sm" ] || { echo "ServiceMonitor missing"; exit 1; }
+echo "$sm" | yq e '.apiVersion' - | grep -qx 'monitoring.rhobs/v1' \
+  || { echo "ServiceMonitor must be the monitoring.rhobs/v1 flavor (stack Prometheus selects rhobs only)"; exit 1; }
+echo "$sm" | yq e '.metadata.labels["app.kubernetes.io/part-of"]' - | grep -qx 'minilab-observability' \
+  || { echo "ServiceMonitor missing the stack label app.kubernetes.io/part-of: minilab-observability"; exit 1; }
+echo "$sm" | yq e '.spec.endpoints[0].port' - | grep -qx 'http' \
+  || { echo "ServiceMonitor endpoint must target the http port"; exit 1; }
+echo "$sm" | yq e '.spec.endpoints[0].interval' - | grep -qx '60s' \
+  || { echo "ServiceMonitor scrape interval must be the house 60s cadence"; exit 1; }
+echo "$sm" | yq e '.spec.selector.matchLabels["app.kubernetes.io/name"]' - | grep -qx 'tailscale-exporter' \
+  || { echo "ServiceMonitor selector must match the chart's own service labels"; exit 1; }
+n_coreos=$(echo "$rendered" | grep -c 'monitoring\.coreos\.com' || true)
+[ "$n_coreos" = "0" ] || { echo "no monitoring.coreos.com object may render, got $n_coreos references"; exit 1; }
+
+# --- §6: machine-metrics exclusion (FR-007) ----------------------------------
+if echo "$rendered" | grep -qE 'tailscaled_|tailscale_machine|HEADSCALE_'; then
+  echo "render must contain zero tailscaled_/tailscale_machine/HEADSCALE_ references"; exit 1
+fi
+n_sm=$(echo "$rendered" | grep -c '^kind: ServiceMonitor$' || true)
+[ "$n_sm" = "1" ] || { echo "exactly one ServiceMonitor expected, got $n_sm"; exit 1; }
+n_scrape=$(echo "$rendered" | grep -cE '^kind: (ScrapeConfig|PodMonitor)$' || true)
+[ "$n_scrape" = "0" ] || { echo "no per-device scrape objects (ScrapeConfig/PodMonitor) may render, got $n_scrape"; exit 1; }
+
+# --- §7: footprint -----------------------------------------------------------
+echo "$dep" | yq e '.spec.template.spec.containers[0].resources.requests.cpu' - | grep -qx '100m' \
+  || { echo "exporter CPU request must be 100m"; exit 1; }
+echo "$dep" | yq e '.spec.template.spec.containers[0].resources.requests.memory' - | grep -qx '128Mi' \
+  || { echo "exporter memory request must be 128Mi"; exit 1; }
+echo "$dep" | yq e '.spec.template.spec.containers[0].resources | has("limits")' - | grep -qx 'false' \
+  || { echo "exporter resources must carry pinned requests and NO limits (house pattern)"; exit 1; }
+sc_path='.spec.template.spec.containers[0].securityContext'
+echo "$dep" | yq e "${sc_path}.runAsNonRoot" - | grep -qx 'true' || { echo "securityContext must set runAsNonRoot: true"; exit 1; }
+echo "$dep" | yq e "${sc_path}.allowPrivilegeEscalation" - | grep -qx 'false' || { echo "securityContext must set allowPrivilegeEscalation: false"; exit 1; }
+echo "$dep" | yq e "${sc_path}.readOnlyRootFilesystem" - | grep -qx 'true' || { echo "securityContext must set readOnlyRootFilesystem: true"; exit 1; }
+echo "$dep" | yq e "${sc_path}.seccompProfile.type" - | grep -qx 'RuntimeDefault' || { echo "securityContext must set seccompProfile RuntimeDefault"; exit 1; }
+echo "$dep" | yq e "${sc_path}.capabilities.drop[] | select(. == \"ALL\")" - | grep -qx 'ALL' || { echo "securityContext must drop ALL capabilities"; exit 1; }
+sa=$(echo "$rendered" | yq e 'select(.kind == "ServiceAccount" and .metadata.name == "tailscale-exporter")' -)
+[ -n "$sa" ] || { echo "ServiceAccount tailscale-exporter missing"; exit 1; }
+echo "$sa" | yq e '.automountServiceAccountToken' - | grep -qx 'false' \
+  || { echo "ServiceAccount must set automountServiceAccountToken: false"; exit 1; }
+n_ing=$(echo "$rendered" | grep -c '^kind: Ingress$' || true)
+[ "$n_ing" = "0" ] || { echo "ingress must be disabled/unrendered via values, got $n_ing"; exit 1; }
+if echo "$rendered" | grep -q 'test-connection'; then
+  echo "helm test templates must be disabled/unrendered via values"; exit 1
+fi
+n_alert=$(echo "$rendered" | grep -cE '^kind: (Alertmanager|PrometheusRule|AlertRule)$' || true)
+[ "$n_alert" = "0" ] || { echo "no alerting objects may render (FR-009), got $n_alert"; exit 1; }
+
+printf 'tailscale exporter validation passed\n'

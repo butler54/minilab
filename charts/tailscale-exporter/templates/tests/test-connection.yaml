@@ -1,0 +1,24 @@
+{{- if .Values.global.tailscaleExporter.enabled }}
+{{- if .Values.tests.enabled }}
+{{- /* Feature 019 house patch: master-gate + values wrapper only
+     (contract §1/§7 — upstream renders this helm test pod unconditionally;
+     values.tests.enabled defaults to false so it stays unrendered).
+     Content below is byte-identical to adinhodovic/tailscale-exporter
+     tag 0.8.0, deploy/charts/tailscale-exporter/templates/tests/test-connection.yaml. */}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "tailscale-exporter.fullname" . }}-test-connection"
+  labels:
+    {{- include "tailscale-exporter.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ include "tailscale-exporter.fullname" . }}:{{ .Values.service.port }}']
+  restartPolicy: Never
+{{- end }}
+{{- end }}

@@ -1,0 +1,21 @@
+{{- if .Values.global.tailscaleExporter.enabled }}
+{{- /* Feature 019 house patch: master-gate wrapper only (contract §1 —
+     upstream renders this template unconditionally). Content below is
+     byte-identical to adinhodovic/tailscale-exporter tag 0.8.0,
+     deploy/charts/tailscale-exporter/templates/service.yaml. */}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tailscale-exporter.fullname" . }}
+  labels:
+    {{- include "tailscale-exporter.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "tailscale-exporter.selectorLabels" . | nindent 4 }}
+{{- end }}
