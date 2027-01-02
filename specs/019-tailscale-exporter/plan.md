@@ -10,7 +10,7 @@ Deploy the upstream `adinhodovic/tailscale-exporter` (pinned release 0.8.0) as a
 
 The container image is rebuilt under our control: a static Go binary compiled from the pinned upstream tag in `butler54/containers` (`standard-ghcr` category, scratch runtime + CA bundle — the trustee-bootstrap-helper precedent), published to `ghcr.io/butler54/tailscale-exporter` by that project's existing multi-arch workflow, and referenced by the pattern digest-pinned.
 
-The upstream Helm chart is **vendored** into `charts/tailscale-exporter` with minimal patches (digest-pinned image reference, rhobs-flavor ServiceMonitor, an ExternalSecret template) and wired through `values-prod.yaml` per the house app conventions. Credentials are a **dedicated read-only OAuth client** delivered via the values-secrets → vault → ExternalSecret flow (fail-closed).
+The upstream Helm chart is **vendored** into `charts/tailscale-exporter` with the deviations enumerated normatively in contract §2 (digest-pinned image reference, rhobs-flavor ServiceMonitor, NEW ExternalSecret, master-gate wrappers on the upstream-unconditionally-rendered templates, pod-level automount, Chart.yaml/values patches) and wired through `values-prod.yaml` per the house app conventions. Credentials are a **dedicated read-only OAuth client** delivered via the values-secrets → vault → ExternalSecret flow (fail-closed).
 
 ## Technical Context
 
@@ -72,7 +72,8 @@ charts/tailscale-exporter/          # VENDORED from upstream deploy/charts/tails
     ├── deployment.yaml             # patched: digest-aware image reference
     ├── servicemonitor.yaml         # patched: monitoring.rhobs/v1 + stack label (018 lesson)
     ├── external-secret.yaml        # NEW: fail-closed OAuth credential sync (018 pattern)
-    └── (service.yaml, _helpers.tpl, serviceaccount.yaml, ingress.yaml — upstream, unchanged)
+    └── (service.yaml, serviceaccount.yaml, ingress.yaml, tests/,
+         _helpers.tpl — upstream content + master-gate wrapper only; see contract §2)
 
 values-prod.yaml                    # namespace `tailscale-exporter` (stack-labeled) + application entry
 values-secret.yaml.template         # `tailscale-exporter-oauth` record (client-id / client-secret, error mode)

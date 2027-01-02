@@ -14,7 +14,7 @@ All findings live-verified or source-verified during planning. Format: Decision 
 
 ## A2 — Upstream Helm chart shape and required patches
 
-**Decision**: Vendor `deploy/charts/tailscale-exporter` (chart 0.6.0, appVersion "0.7.0" — stale vs release; irrelevant since we digest-pin) and apply **three minimal patches**:
+**Decision**: Vendor `deploy/charts/tailscale-exporter` (chart 0.6.0, appVersion "0.7.0" — stale vs release; irrelevant since we digest-pin) and apply the deviation set enumerated normatively in contract §2:
 
 1. `deployment.yaml`: image reference must be digest-aware — upstream renders `{{repository}}:{{tag|default appVersion}}`, which cannot express `@sha256:…` (018's unifi-poller chart already solved this: digest wins over tag).
 2. `servicemonitor.yaml`: upstream renders `monitoring.coreos.com/v1` — the **dead flavor** on this cluster; the stack Prometheus selects `monitoring.rhobs/v1` only (live-verified in 018; nothing watches the coreos flavor). Patch the apiVersion and add the stack label.
@@ -28,7 +28,7 @@ All findings live-verified or source-verified during planning. Format: Decision 
 
 **Decision**: `butler54/containers/standard-ghcr/tailscale-exporter/Containerfile`, following the **trustee-bootstrap-helper precedent**: pinned `golang:<version>-alpine@sha256:…` builder stage (`CGO_ENABLED=0`, `-trimpath`, `-ldflags='-s -w -buildid='`), clone upstream at tag `0.8.0` with a `rev-parse` assertion; runtime stage `FROM scratch`, plus `ca-certificates.crt` copied from the builder (the exporter calls `https://api.tailscale.com`). No shell, no userland, no package manager.
 
-**Rationale**: "rather than an unknown base" (input) — scratch is maximally known (empty). The exporter's only runtime dependency is TLS roots; upstream's own Dockerfile adds only ca-certificates to alpine. Non-root is enforced at the pod level (numeric `runAsNonRoot`), which scratch permits.
+**Rationale**: "rather than an unknown base" (input) — scratch is maximally known (empty). The exporter's only runtime dependency is TLS roots; upstream's own Dockerfile adds only ca-certificates to alpine. Non-root UID source: the image sets `USER 65532:65532` (numeric — scratch has no /etc/passwd), the pod's `runAsNonRoot: true` is the admission-level boolean check, and OCP's restricted SCC can assign a UID if the pod omits one.
 
 **Alternatives**: Red Hat Hardened Image (`hi/*`) base (rejected — no generic minimal hi image fits a static binary; the qmp pattern uses hi/python, wrong fit); `ubi9/ubi-minimal` (rejected — larger surface than scratch for zero added capability).
 

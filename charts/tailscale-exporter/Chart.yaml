@@ -5,8 +5,8 @@
 # templates/deployment.yaml (digest-aware image + master gate),
 # templates/servicemonitor.yaml (monitoring.rhobs/v1 + stack label +
 # master gate), templates/external-secret.yaml (NEW), plus master-gate
-# wrappers on service/serviceaccount/tests/test-connection so the gate key
-# renders zero objects (contract §1). See
+# wrappers on service/serviceaccount/ingress/tests/test-connection so the
+# gate key renders zero objects (contract §1). See
 # specs/019-tailscale-exporter/contracts/tailscale-exporter-contract.md.
 apiVersion: v2
 name: tailscale-exporter
