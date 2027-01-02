@@ -72,8 +72,9 @@ charts/tailscale-exporter/          # VENDORED from upstream deploy/charts/tails
     ├── deployment.yaml             # patched: digest-aware image reference
     ├── servicemonitor.yaml         # patched: monitoring.rhobs/v1 + stack label (018 lesson)
     ├── external-secret.yaml        # NEW: fail-closed OAuth credential sync (018 pattern)
-    └── (service.yaml, serviceaccount.yaml, ingress.yaml, tests/,
-         _helpers.tpl — upstream content + master-gate wrapper only; see contract §2)
+    ├── network-policy.yaml         # NEW: ingress allow-list, TCP 9250 from monitoring ns only
+    ├── (service.yaml, serviceaccount.yaml, ingress.yaml — upstream content + master-gate wrapper only)
+    └── (_helpers.tpl, NOTES.txt — untouched upstream)
 
 values-prod.yaml                    # namespace `tailscale-exporter` (stack-labeled) + application entry
 values-secret.yaml.template         # `tailscale-exporter-oauth` record (client-id / client-secret, error mode)

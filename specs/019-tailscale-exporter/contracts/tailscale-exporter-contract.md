@@ -15,9 +15,10 @@ What the feature must render and how each element is identified. Test assertions
   - `deployment.yaml`: master-gate wrapper + digest-aware image reference (digest takes precedence over tag) + pod-level `automountServiceAccountToken: false` (review finding: the ServiceAccount-level setting alone fails open when `serviceAccount.create=false`).
   - `servicemonitor.yaml`: master-gate wrapper (inside the upstream `serviceMonitor.enabled` gate) + `monitoring.rhobs/v1` apiVersion + `app.kubernetes.io/part-of: minilab-observability` label.
   - `external-secret.yaml`: NEW (fail-closed credential sync).
-  - Master-gate wrappers (`global.tailscaleExporter.enabled`) on `service.yaml` (upstream: unconditional), `serviceaccount.yaml` (upstream: conditional on `serviceAccount.create`), `ingress.yaml` (upstream: conditional on `ingress.enabled`), and `tests/test-connection.yaml` — all required by §1 (gate off ⇒ zero rendered objects); the wrapper is the ONLY change to these four templates' rendering logic.
-  - `Chart.yaml` provenance header + values patches (gate default, digest, env, resources, securityContext, serviceMonitor settings).
-- Template content is otherwise byte-identical to upstream; `NOTES.txt`/`_helpers.tpl` untouched.
+  - `tests/test-connection.yaml`: master-gate wrapper + NEW `tests.enabled` gate (default false; upstream renders the test pod unconditionally) + pod-level `automountServiceAccountToken` + restricted securityContext (house patch — upstream's busybox pod is unconfined).
+  - `network-policy.yaml`: NEW (ingress allow-list; see §7).
+  - `Chart.yaml` provenance header + values patches (gate default, digest, env, resources, securityContext, serviceMonitor, tests, networkPolicy settings).
+- Master-gate wrappers on `service.yaml` (upstream: unconditional), `serviceaccount.yaml` (upstream: conditional on `serviceAccount.create`), and `ingress.yaml` (upstream: conditional on `ingress.enabled`) are those templates' ONLY change; `_helpers.tpl` and `NOTES.txt` are untouched.
 
 ## §3 Image
 
@@ -45,8 +46,9 @@ Rendered output contains **zero** occurrences of: `tailscaled_` (any form), `tai
 ## §7 Footprint
 
 - Requests pinned `cpu: 100m`, `memory: 128Mi`; no limits (house pattern).
-- `securityContext`: `runAsNonRoot: true`, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `readOnlyRootFilesystem: true`; ServiceAccount `automount: false`.
-- Ingress and helm-test templates: disabled/unrendered via values.
+- `securityContext`: `runAsNonRoot: true`, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `readOnlyRootFilesystem: true`; ServiceAccount `automount: false`; the (default-off) helm test pod carries the same restricted profile.
+- Ingress NetworkPolicy: exporter pods accept TCP 9250 from the monitoring namespace (`minilab-observability`) only — the metrics endpoint carries tailnet inventory (device names/IPs) and must not be readable cluster-wide.
+- Ingress and helm-test templates: disabled by default via values.
 - No alerting objects render (FR-009).
 
 ## §8 Test surface
