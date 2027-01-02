@@ -26,7 +26,7 @@ The exporter's series are **tailnet-level, API-derived**. Every family below com
 
 | Entity | Attributes | Validation rule |
 | --- | --- | --- |
-| **App chart** `charts/tailscale-exporter` | vendored upstream 0.6.0 @ tag 0.8.0; gate key `global.tailscaleExporter.enabled`; patched files annotated with provenance | gate off ⇒ renders nothing (test); patches exactly three files (A2) |
+| **App chart** `charts/tailscale-exporter` | vendored upstream 0.6.0 @ tag 0.8.0; gate key `global.tailscaleExporter.enabled`; every deviation provenance-commented (see contract §2 for the enumerated list) | gate off ⇒ renders nothing (test); the deviation surface matches contract §2 exactly |
 | **Namespace** `tailscale-exporter` | label `monitoring.rhobs/stack: minilab` | Argo-created via `values-prod.yaml` namespaces block |
 | **Deployment** (1 replica) | digest-pinned image `ghcr.io/butler54/tailscale-exporter@sha256:…`; requests ≤100m/128Mi; non-root restricted securityContext; env: `TAILSCALE_TAILNET`, `TAILSCALE_OAUTH_CLIENT_ID/SECRET` (secretKeyRef) | image reference contains no upstream registry; secret refs point at the synced Secret |
 | **Service** | ClusterIP, port 9250 (`http`) | selector matches the chart's labels |

@@ -20,7 +20,7 @@ All findings live-verified or source-verified during planning. Format: Decision 
 2. `servicemonitor.yaml`: upstream renders `monitoring.coreos.com/v1` — the **dead flavor** on this cluster; the stack Prometheus selects `monitoring.rhobs/v1` only (live-verified in 018; nothing watches the coreos flavor). Patch the apiVersion and add the stack label.
 3. NEW `external-secret.yaml`: upstream has no secret mechanism (its `env` values block is a plain list). Upstream's `env` DOES accept full env objects incl. `valueFrom.secretKeyRef` — so no deployment patch is needed for credential delivery; the ExternalSecret template + env values complete the chain.
 
-**Rationale**: `Use the existing helm chart as appropriate` (input) — vendoring keeps upstream's shape; three patches are each forced by a live-learned or structural fact; everything else (ingress, helm tests, serviceaccount automount, probes) is controlled through values.
+**Rationale**: `Use the existing helm chart as appropriate` (input) — vendoring keeps upstream's shape; every patch is forced by a live-learned or structural fact (digest pinning, the rhobs flavor, fail-closed secrets, and the §1 zero-render gate, which upstream's unconditionally-rendered templates cannot satisfy). (Amended 2027-01-02: the original "three minimal patches, everything else via values" phrasing understated the delivered set — the enumerated deviation list lives in contract §2, review-reconciled.)
 
 **Alternatives**: helm-chart dependency on upstream repo (rejected — runtime dependency on a third-party source, violates house GitOps posture); hand-written minimal chart (rejected — the input explicitly asks to reuse the upstream chart; a 016/018-style hand chart would duplicate it).
 

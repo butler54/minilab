@@ -11,8 +11,13 @@ What the feature must render and how each element is identified. Test assertions
 ## §2 Provenance
 
 - Vendored from `adinhodovic/tailscale-exporter` tag **0.8.0**, chart dir `deploy/charts/tailscale-exporter` (chart version 0.6.0).
-- Exactly three deviations from upstream, each marked with a provenance comment: (a) digest-aware image reference in `deployment.yaml`; (b) `monitoring.rhobs/v1` + stack label in `servicemonitor.yaml`; (c) NEW `external-secret.yaml`.
-- All other templates byte-identical to upstream.
+- Deviations from upstream, each marked with a provenance comment (amended 2027-01-02 after the review cycle reconciled the recorded patch set with the delivered chart):
+  - `deployment.yaml`: digest-aware image reference (digest takes precedence over tag) + pod-level `automountServiceAccountToken: false` (review finding: the ServiceAccount-level setting alone fails open when `serviceAccount.create=false`).
+  - `servicemonitor.yaml`: `monitoring.rhobs/v1` apiVersion + `app.kubernetes.io/part-of: minilab-observability` label.
+  - `external-secret.yaml`: NEW (fail-closed credential sync).
+  - Master-gate wrappers (`global.tailscaleExporter.enabled`) on `service.yaml`, `serviceaccount.yaml`, `ingress.yaml`, and `tests/test-connection.yaml` — required by §1 (gate off ⇒ zero rendered objects); upstream renders these unconditionally.
+  - `Chart.yaml` provenance header + values patches (gate default, digest, env, resources, securityContext, serviceMonitor settings).
+- Object-rendering templates are otherwise byte-identical to upstream; `NOTES.txt`/`_helpers.tpl` untouched.
 
 ## §3 Image
 

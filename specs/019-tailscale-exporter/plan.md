@@ -86,4 +86,4 @@ standard-ghcr/tailscale-exporter/Containerfile   # pinned-tag build: golang buil
 .github/workflows/standard-ghcr.yml              # image matrix += 'tailscale-exporter' (MAINTAINER HANDOFF — agent must not push)
 ```
 
-**Structure Decision**: vendor-don't-wrap: the pattern needs local-chart provenance for Argo (house posture since 015/018), and the upstream chart is small; patches are three files and documented per-file with upstream provenance comments, keeping future upstream diffs reviewable.
+**Structure Decision**: vendor-don't-wrap: the pattern needs local-chart provenance for Argo (house posture since 015/018), and the upstream chart is small. The deviation surface — enumerated normatively in the contract §2 — covers the digest-aware deployment patch, the rhobs ServiceMonitor patch, the NEW ExternalSecret, master-gate wrappers on the unconditionally-rendered upstream templates, and Chart.yaml/values patches; every deviation carries a provenance comment so future upstream diffs stay reviewable. (Amended 2027-01-02: the original "three files" phrasing understated the delivered patch set — review-reconciled.)
