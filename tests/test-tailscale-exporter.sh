@@ -30,14 +30,15 @@ grep -q '^version: 0.6.0' "$chart/Chart.yaml" \
   || { echo "Chart.yaml must carry the upstream chart version 0.6.0"; exit 1; }
 
 # --- §3: image pin -----------------------------------------------------------
-# Default render: digest-pinned ghcr reference (operator fills the placeholder
-# once the containers-repo image exists — the pattern never references the
+# Default render: digest-pinned ghcr reference. Accept either the pre-build
+# placeholder or a real 64-hex sha256 digest so the documented digest-fill and
+# re-pin steps do not break the suite (the pattern never references the
 # upstream registry).
 dep=$(echo "$rendered" | yq e 'select(.kind == "Deployment" and .metadata.name == "tailscale-exporter")' -)
 [ -n "$dep" ] || { echo "Deployment tailscale-exporter missing"; exit 1; }
 img=$(echo "$dep" | yq e '.spec.template.spec.containers[0].image' -)
-[ "$img" = "ghcr.io/butler54/tailscale-exporter@sha256:PLACEHOLDER_FILL_AFTER_IMAGE_BUILD" ] \
-  || { echo "image must be the digest-pinned ghcr reference with the operator placeholder, got: $img"; exit 1; }
+[[ "$img" =~ ^ghcr\.io/butler54/tailscale-exporter@sha256:(PLACEHOLDER_FILL_AFTER_IMAGE_BUILD|[0-9a-f]{64})$ ]] \
+  || { echo "image must be the digest-pinned ghcr reference with the operator placeholder or a sha256 digest, got: $img"; exit 1; }
 # Digest takes precedence: an overriding tag is ignored while digest is set.
 dighash=$(printf 'a%.0s' {1..64})
 prec=$(render --set image.digest="sha256:${dighash}" --set image.tag=9.9.9)
@@ -71,7 +72,8 @@ sys.exit(0 if prefixes == ["hub"] and modes == ["error", "error"] and names == [
 prompt=$(python3 -c '
 import sys, yaml
 recs = yaml.safe_load(open(sys.argv[1]))["secrets"]
-print(any(f.get("onMissingValue") == "prompt" for s in recs for f in s["fields"]))' "$vst" 2>/dev/null)
+print(any(f.get("onMissingValue") == "prompt" for s in recs for f in s["fields"]))' "$vst" 2>/dev/null) \
+  || { echo "values-secret template prompt-mode scan failed"; exit 1; }
 [ "$prompt" = "False" ] || { echo "onMissingValue: prompt is banned (017 remediation)"; exit 1; }
 # ExternalSecret -> Secret -> Deployment env secretKeyRef names must match.
 es=$(echo "$rendered" | yq e 'select(.kind == "ExternalSecret" and .metadata.name == "tailscale-exporter-oauth-es")' -)
