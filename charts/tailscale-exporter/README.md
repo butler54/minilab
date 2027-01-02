@@ -13,10 +13,12 @@ Headscale: cloud tailnet only, zero `HEADSCALE_*` env.
 
 Vendored from `adinhodovic/tailscale-exporter` tag **0.8.0** (upstream chart
 `deploy/charts/tailscale-exporter`, version 0.6.0). Deviations from upstream
-are marked with provenance comments: digest-aware image reference
-(`deployment.yaml`), `monitoring.rhobs/v1` + stack label (`servicemonitor.yaml`),
-the NEW `external-secret.yaml`, and master-gate wrappers so
-`global.tailscaleExporter.enabled: false` renders zero objects.
+are marked with provenance comments: digest-aware image reference and
+pod-level token-automount hardening (`deployment.yaml`),
+`monitoring.rhobs/v1` + stack label (`servicemonitor.yaml`), the NEW
+`external-secret.yaml`, master-gate wrappers so
+`global.tailscaleExporter.enabled: false` renders zero objects, and the
+helm-test pod's `automountServiceAccountToken: false`.
 
 ## Dials (`values.yaml`)
 
@@ -28,7 +30,7 @@ the NEW `external-secret.yaml`, and master-gate wrappers so
 | `env` | tailnet + OAuth refs | `TAILSCALE_TAILNET: story-beta.ts.net` (plain); `TAILSCALE_OAUTH_CLIENT_ID`/`_SECRET` via `secretKeyRef` to Secret `tailscale-exporter-oauth`. |
 | `securityContext` | restricted | `runAsNonRoot`, no privilege escalation, `capabilities.drop: [ALL]`, read-only rootfs, `RuntimeDefault` seccomp (contract §7). |
 | `resources.requests` | `100m` / `128Mi` | Pinned requests, no limits (house footprint pattern). |
-| `serviceAccount.automount` | `false` | The exporter never talks to the Kubernetes API. |
+| `serviceAccount.automount` | `false` | The exporter never talks to the Kubernetes API. Enforced on the ServiceAccount and at pod level, so `serviceAccount.create=false` cannot fall back to an automounted `default` ServiceAccount token; the helm-test pod is covered too. |
 | `serviceMonitor.enabled` | `true` | Rendered as `monitoring.rhobs/v1` with the stack label; interval 60s. |
 | `ingress.enabled` / `tests.enabled` | `false` / `false` | Ingress and the helm-test pod stay unrendered (contract §7). |
 | `oauth.remoteKey` | `secret/data/hub/tailscale-exporter-oauth` | Vault record the ExternalSecret syncs from (018 pattern). |

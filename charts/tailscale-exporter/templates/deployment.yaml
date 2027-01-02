@@ -1,9 +1,11 @@
 {{- if .Values.global.tailscaleExporter.enabled }}
-{{- /* Feature 019 house patch: master gate (contract §1) + digest-aware
-     image reference (T008) — the digest takes precedence over the tag
-     (unifi-poller 018 pattern). Env, resources and securityContext ride
-     upstream values blocks, keeping this the only structural change.
-     Upstream: adinhodovic/tailscale-exporter tag 0.8.0,
+{{- /* Feature 019 house patches: master gate (contract §1), digest-aware
+     image reference (T008), and pod-level automountServiceAccountToken
+     (contract §7 — enforced even when serviceAccount.create=false, where
+     the namespace default ServiceAccount would otherwise automount its
+     token). The digest takes precedence over the tag (unifi-poller 018
+     pattern). Env, resources and securityContext ride upstream values
+     blocks. Upstream: adinhodovic/tailscale-exporter tag 0.8.0,
      deploy/charts/tailscale-exporter/templates/deployment.yaml. */}}
 apiVersion: apps/v1
 kind: Deployment
@@ -33,6 +35,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "tailscale-exporter.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
       {{- with .Values.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}

@@ -7,8 +7,15 @@ values="$root/values-global.yaml"
 render() { helm template tailscale-exporter "$chart" -f "$values" -n tailscale-exporter "$@"; }
 
 # --- §1: master gate ---------------------------------------------------------
-# Gate off => the chart renders ZERO objects (FR-001 master switch).
-n_off=$(render --set global.tailscaleExporter.enabled=false 2>/dev/null | grep -c "^kind:" || true)
+# Gate off => the chart renders ZERO objects (FR-001 master switch), even
+# when the individually gated ingress and helm-test objects are enabled.
+# Capture first and fail on the render itself: a failed render must never
+# turn into a false pass by counting zero objects in empty error output.
+if ! off_rendered=$(render --set global.tailscaleExporter.enabled=false \
+    --set ingress.enabled=true --set tests.enabled=true 2>&1); then
+  echo "gate-off render failed: $off_rendered"; exit 1
+fi
+n_off=$(printf '%s\n' "$off_rendered" | grep -c "^kind:" || true)
 [ "$n_off" = "0" ] || { echo "gate off must render nothing, got $n_off objects"; exit 1; }
 
 rendered=$(render)
@@ -56,10 +63,11 @@ recs = yaml.safe_load(open(sys.argv[1]))["secrets"]
 r = next((s for s in recs if s["name"] == "tailscale-exporter-oauth"), None)
 if r is None:
     sys.exit("record missing")
+prefixes = r.get("vaultPrefixes")
 modes = sorted(f.get("onMissingValue") for f in r["fields"])
 names = sorted(f["name"] for f in r["fields"])
-sys.exit(0 if modes == ["error", "error"] and names == ["client-id", "client-secret"] else 1)' "$vst" 2>/dev/null) \
-  || { echo "values-secret template must carry tailscale-exporter-oauth (client-id/client-secret, onMissingValue: error)"; exit 1; }
+sys.exit(0 if prefixes == ["hub"] and modes == ["error", "error"] and names == ["client-id", "client-secret"] else 1)' "$vst" 2>/dev/null) \
+  || { echo "values-secret template must carry tailscale-exporter-oauth (vaultPrefixes: [hub], client-id/client-secret, onMissingValue: error)"; exit 1; }
 prompt=$(python3 -c '
 import sys, yaml
 recs = yaml.safe_load(open(sys.argv[1]))["secrets"]
@@ -68,6 +76,12 @@ print(any(f.get("onMissingValue") == "prompt" for s in recs for f in s["fields"]
 # ExternalSecret -> Secret -> Deployment env secretKeyRef names must match.
 es=$(echo "$rendered" | yq e 'select(.kind == "ExternalSecret" and .metadata.name == "tailscale-exporter-oauth-es")' -)
 [ -n "$es" ] || { echo "ExternalSecret tailscale-exporter-oauth-es missing"; exit 1; }
+echo "$es" | yq e '.metadata.namespace' - | grep -qx 'tailscale-exporter' \
+  || { echo "ExternalSecret must render in the tailscale-exporter namespace"; exit 1; }
+echo "$es" | yq e '.spec.secretStoreRef.name' - | grep -qx 'vault-backend' \
+  || { echo "ExternalSecret must use the vault-backend secret store"; exit 1; }
+echo "$es" | yq e '.spec.secretStoreRef.kind' - | grep -qx 'ClusterSecretStore' \
+  || { echo "ExternalSecret secretStoreRef.kind must be ClusterSecretStore"; exit 1; }
 echo "$es" | yq e '.spec.target.name' - | grep -qx 'tailscale-exporter-oauth' \
   || { echo "ExternalSecret must target Secret tailscale-exporter-oauth"; exit 1; }
 echo "$es" | yq e '.spec.data[] | select(.secretKey == "client-id") | .remoteRef.key' - | grep -qx 'secret/data/hub/tailscale-exporter-oauth' \
@@ -91,6 +105,14 @@ for f in TAILSCALE_OAUTH_CLIENT_ID:client-id TAILSCALE_OAUTH_CLIENT_SECRET:clien
 done
 
 # --- §5: monitoring wiring (rhobs flavor, 018 lesson) ------------------------
+svc=$(echo "$rendered" | yq e 'select(.kind == "Service" and .metadata.name == "tailscale-exporter")' -)
+[ -n "$svc" ] || { echo "Service tailscale-exporter missing"; exit 1; }
+svc_port=$(echo "$svc" | yq e '.spec.ports[0].port' -)
+svc_port_name=$(echo "$svc" | yq e '.spec.ports[0].name' -)
+svc_target_port=$(echo "$svc" | yq e '.spec.ports[0].targetPort' -)
+[ "$svc_port" = "9250" ] || { echo "Service port must be 9250, got: $svc_port"; exit 1; }
+[ "$svc_port_name" = "http" ] || { echo "Service port name must be http, got: $svc_port_name"; exit 1; }
+[ "$svc_target_port" = "http" ] || { echo "Service targetPort must reference the named http container port, got: $svc_target_port"; exit 1; }
 sm=$(echo "$rendered" | yq e 'select(.kind == "ServiceMonitor")' -)
 [ -n "$sm" ] || { echo "ServiceMonitor missing"; exit 1; }
 echo "$sm" | yq e '.apiVersion' - | grep -qx 'monitoring.rhobs/v1' \
@@ -103,6 +125,26 @@ echo "$sm" | yq e '.spec.endpoints[0].interval' - | grep -qx '60s' \
   || { echo "ServiceMonitor scrape interval must be the house 60s cadence"; exit 1; }
 echo "$sm" | yq e '.spec.selector.matchLabels["app.kubernetes.io/name"]' - | grep -qx 'tailscale-exporter' \
   || { echo "ServiceMonitor selector must match the chart's own service labels"; exit 1; }
+sm_port=$(echo "$sm" | yq e '.spec.endpoints[0].port' -)
+[ "$sm_port" = "$svc_port_name" ] \
+  || { echo "ServiceMonitor endpoint port must match the Service port name ($svc_port_name), got: $sm_port"; exit 1; }
+# The Service must select the Deployment's pods, and the ServiceMonitor must
+# select the Service, on every selector key (not just app.kubernetes.io/name).
+for key in app.kubernetes.io/name app.kubernetes.io/instance; do
+  svc_selector=$(echo "$svc" | yq e ".spec.selector[\"$key\"]" -)
+  pod_label=$(echo "$dep" | yq e ".spec.template.metadata.labels[\"$key\"]" -)
+  { [ -n "$svc_selector" ] && [ "$svc_selector" = "$pod_label" ]; } \
+    || { echo "Service selector $key must match Deployment pod labels (service=$svc_selector, pod=$pod_label)"; exit 1; }
+  sm_selector=$(echo "$sm" | yq e ".spec.selector.matchLabels[\"$key\"]" -)
+  svc_label=$(echo "$svc" | yq e ".metadata.labels[\"$key\"]" -)
+  { [ -n "$sm_selector" ] && [ "$sm_selector" = "$svc_label" ]; } \
+    || { echo "ServiceMonitor selector $key must match Service labels (servicemonitor=$sm_selector, service=$svc_label)"; exit 1; }
+done
+# The named Service targetPort must resolve to a named Deployment container port.
+dep_port_name=$(echo "$dep" | yq e '.spec.template.spec.containers[0].ports[0].name' -)
+dep_port=$(echo "$dep" | yq e '.spec.template.spec.containers[0].ports[0].containerPort' -)
+{ [ "$svc_target_port" = "$dep_port_name" ] && [ "$svc_port" = "$dep_port" ]; } \
+  || { echo "Service port/targetPort must match the Deployment container port ($dep_port_name/$dep_port), got $svc_port_name/$svc_target_port"; exit 1; }
 n_coreos=$(echo "$rendered" | grep -c 'monitoring\.coreos\.com' || true)
 [ "$n_coreos" = "0" ] || { echo "no monitoring.coreos.com object may render, got $n_coreos references"; exit 1; }
 
@@ -132,6 +174,22 @@ sa=$(echo "$rendered" | yq e 'select(.kind == "ServiceAccount" and .metadata.nam
 [ -n "$sa" ] || { echo "ServiceAccount tailscale-exporter missing"; exit 1; }
 echo "$sa" | yq e '.automountServiceAccountToken' - | grep -qx 'false' \
   || { echo "ServiceAccount must set automountServiceAccountToken: false"; exit 1; }
+# Enforce the same value at pod level: with serviceAccount.create=false the
+# helper falls back to the namespace default ServiceAccount, whose token
+# would otherwise be automounted regardless of the ServiceAccount template.
+echo "$dep" | yq e '.spec.template.spec.automountServiceAccountToken' - | grep -qx 'false' \
+  || { echo "Deployment pod spec must set automountServiceAccountToken: false"; exit 1; }
+hardened=$(render --set serviceAccount.create=false --set tests.enabled=true)
+hardened_dep=$(echo "$hardened" | yq e 'select(.kind == "Deployment")' -)
+[ -n "$hardened_dep" ] || { echo "Deployment missing in create=false render"; exit 1; }
+echo "$hardened_dep" | yq e '.spec.template.spec.serviceAccountName' - | grep -qx 'default' \
+  || { echo "serviceAccount.create=false must use the namespace default ServiceAccount"; exit 1; }
+echo "$hardened_dep" | yq e '.spec.template.spec.automountServiceAccountToken' - | grep -qx 'false' \
+  || { echo "serviceAccount.create=false must still disable token automount at pod level"; exit 1; }
+test_pod=$(echo "$hardened" | yq e 'select(.kind == "Pod" and .metadata.name == "tailscale-exporter-test-connection")' -)
+[ -n "$test_pod" ] || { echo "helm test pod missing when tests.enabled=true"; exit 1; }
+echo "$test_pod" | yq e '.spec.automountServiceAccountToken' - | grep -qx 'false' \
+  || { echo "helm test pod must set automountServiceAccountToken: false"; exit 1; }
 n_ing=$(echo "$rendered" | grep -c '^kind: Ingress$' || true)
 [ "$n_ing" = "0" ] || { echo "ingress must be disabled/unrendered via values, got $n_ing"; exit 1; }
 if echo "$rendered" | grep -q 'test-connection'; then

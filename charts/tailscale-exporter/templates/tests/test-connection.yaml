@@ -1,10 +1,12 @@
 {{- if .Values.global.tailscaleExporter.enabled }}
 {{- if .Values.tests.enabled }}
-{{- /* Feature 019 house patch: master-gate + values wrapper only
+{{- /* Feature 019 house patches: master gate + tests.enabled gate
      (contract §1/§7 — upstream renders this helm test pod unconditionally;
-     values.tests.enabled defaults to false so it stays unrendered).
-     Content below is byte-identical to adinhodovic/tailscale-exporter
-     tag 0.8.0, deploy/charts/tailscale-exporter/templates/tests/test-connection.yaml. */}}
+     values.tests.enabled defaults to false so it stays unrendered) and
+     pod-level automountServiceAccountToken (contract §7 — applies even
+     when serviceAccount.create=false). Content otherwise matches
+     adinhodovic/tailscale-exporter tag 0.8.0,
+     deploy/charts/tailscale-exporter/templates/tests/test-connection.yaml. */}}
 apiVersion: v1
 kind: Pod
 metadata:
@@ -14,6 +16,7 @@ metadata:
   annotations:
     "helm.sh/hook": test
 spec:
+  automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
   containers:
     - name: wget
       image: busybox
