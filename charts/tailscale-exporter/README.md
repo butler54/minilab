@@ -16,9 +16,11 @@ Vendored from `adinhodovic/tailscale-exporter` tag **0.8.0** (upstream chart
 are marked with provenance comments: digest-aware image reference and
 pod-level token-automount hardening (`deployment.yaml`),
 `monitoring.rhobs/v1` + stack label (`servicemonitor.yaml`), the NEW
-`external-secret.yaml`, master-gate wrappers so
-`global.tailscaleExporter.enabled: false` renders zero objects, and the
-helm-test pod's `automountServiceAccountToken: false`.
+`external-secret.yaml` and `network-policy.yaml` (ingress on TCP 9250 only
+from the `minilab-observability` monitoring namespace), master-gate wrappers
+so `global.tailscaleExporter.enabled: false` renders zero objects, and the
+helm-test pod's `automountServiceAccountToken: false` plus restricted
+pod/container securityContexts (numeric UID/GID 65532).
 
 ## Dials (`values.yaml`)
 
@@ -32,7 +34,7 @@ helm-test pod's `automountServiceAccountToken: false`.
 | `resources.requests` | `100m` / `128Mi` | Pinned requests, no limits (house footprint pattern). |
 | `serviceAccount.automount` | `false` | The exporter never talks to the Kubernetes API. Enforced on the ServiceAccount and at pod level, so `serviceAccount.create=false` cannot fall back to an automounted `default` ServiceAccount token; the helm-test pod is covered too. |
 | `serviceMonitor.enabled` | `true` | Rendered as `monitoring.rhobs/v1` with the stack label; interval 60s. |
-| `ingress.enabled` / `tests.enabled` | `false` / `false` | Ingress and the helm-test pod stay unrendered (contract §7). |
+| `ingress.enabled` / `tests.enabled` | `false` / `false` | Ingress and the helm-test pod stay unrendered (contract §7). The test pod, when enabled, runs with a restricted securityContext and no ServiceAccount token. |
 | `oauth.remoteKey` | `secret/data/hub/tailscale-exporter-oauth` | Vault record the ExternalSecret syncs from (018 pattern). |
 
 ## Required OAuth scopes (research A5)

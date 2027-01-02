@@ -154,6 +154,9 @@ affinity: {}
 
 # House patch (contract §7): the helm test connection template stays
 # unrendered (upstream ships it unconditionally; no upstream value gates it).
+# When enabled, the test pod runs with a restricted pod/container
+# securityContext (numeric UID/GID 65532) and never automounts a
+# ServiceAccount token.
 tests:
   enabled: false
 

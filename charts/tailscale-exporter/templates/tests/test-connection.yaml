@@ -2,10 +2,11 @@
 {{- if .Values.tests.enabled }}
 {{- /* Feature 019 house patches: master gate + tests.enabled gate
      (contract §1/§7 — upstream renders this helm test pod unconditionally;
-     values.tests.enabled defaults to false so it stays unrendered) and
-     pod-level automountServiceAccountToken (contract §7 — applies even
-     when serviceAccount.create=false). Content otherwise matches
-     adinhodovic/tailscale-exporter tag 0.8.0,
+     values.tests.enabled defaults to false so it stays unrendered),
+     pod-level automountServiceAccountToken: false (contract §7 — applies
+     even when serviceAccount.create=false), and restricted pod/container
+     securityContexts with numeric UID/GID 65532. Upstream content is
+     otherwise unchanged: adinhodovic/tailscale-exporter tag 0.8.0,
      deploy/charts/tailscale-exporter/templates/tests/test-connection.yaml. */}}
 apiVersion: v1
 kind: Pod
@@ -16,10 +17,27 @@ metadata:
   annotations:
     "helm.sh/hook": test
 spec:
-  automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: wget
       image: busybox
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
       command: ['wget']
       args: ['{{ include "tailscale-exporter.fullname" . }}:{{ .Values.service.port }}']
   restartPolicy: Never

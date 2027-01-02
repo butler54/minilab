@@ -4,9 +4,11 @@
 # pattern digest-pins its own build). Feature 019 provenance + patch record:
 # templates/deployment.yaml (digest-aware image + master gate),
 # templates/servicemonitor.yaml (monitoring.rhobs/v1 + stack label +
-# master gate), templates/external-secret.yaml (NEW), plus master-gate
-# wrappers on service/serviceaccount/ingress/tests/test-connection so the
-# gate key renders zero objects (contract §1). See
+# master gate), templates/external-secret.yaml (NEW),
+# templates/network-policy.yaml (NEW: monitoring-namespace ingress only),
+# plus master-gate wrappers on
+# service/serviceaccount/ingress/tests/test-connection so the gate key
+# renders zero objects (contract §1). See
 # specs/019-tailscale-exporter/contracts/tailscale-exporter-contract.md.
 apiVersion: v2
 name: tailscale-exporter

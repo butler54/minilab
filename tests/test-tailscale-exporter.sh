@@ -149,6 +149,26 @@ dep_port=$(echo "$dep" | yq e '.spec.template.spec.containers[0].ports[0].contai
   || { echo "Service port/targetPort must match the Deployment container port ($dep_port_name/$dep_port), got $svc_port_name/$svc_target_port"; exit 1; }
 n_coreos=$(echo "$rendered" | grep -c 'monitoring\.coreos\.com' || true)
 [ "$n_coreos" = "0" ] || { echo "no monitoring.coreos.com object may render, got $n_coreos references"; exit 1; }
+# Ingress NetworkPolicy: the unauthenticated metrics endpoint is reachable
+# only from the monitoring namespace on TCP 9250 (one peer, one port).
+np=$(echo "$rendered" | yq e 'select(.kind == "NetworkPolicy" and .metadata.name == "tailscale-exporter")' -)
+[ -n "$np" ] || { echo "NetworkPolicy tailscale-exporter missing"; exit 1; }
+echo "$np" | yq e '.spec.policyTypes | join(",")' - | grep -qx 'Ingress' \
+  || { echo "NetworkPolicy must be Ingress-only"; exit 1; }
+for key in app.kubernetes.io/name app.kubernetes.io/instance; do
+  np_selector=$(echo "$np" | yq e ".spec.podSelector.matchLabels[\"$key\"]" -)
+  pod_label=$(echo "$dep" | yq e ".spec.template.metadata.labels[\"$key\"]" -)
+  { [ -n "$np_selector" ] && [ "$np_selector" = "$pod_label" ]; } \
+    || { echo "NetworkPolicy pod selector $key must match Deployment pod labels (netpol=$np_selector, pod=$pod_label)"; exit 1; }
+done
+np_rules=$(echo "$np" | yq e '.spec.ingress | length' -)
+[ "$np_rules" = "1" ] || { echo "NetworkPolicy must carry exactly one ingress rule, got: $np_rules"; exit 1; }
+np_peer_count=$(echo "$np" | yq e '.spec.ingress[0].from | length' -)
+[ "$np_peer_count" = "1" ] || { echo "NetworkPolicy must have exactly one ingress peer, got: $np_peer_count"; exit 1; }
+np_peers=$(echo "$np" | yq e '[.spec.ingress[0].from[].namespaceSelector.matchLabels["kubernetes.io/metadata.name"]] | join(",")' -)
+[ "$np_peers" = "minilab-observability" ] || { echo "NetworkPolicy must allow-list exactly minilab-observability, got: $np_peers"; exit 1; }
+np_ports=$(echo "$np" | yq e '[.spec.ingress[0].ports[] | .protocol + "/" + (.port | tostring)] | join(",")' -)
+[ "$np_ports" = "TCP/9250" ] || { echo "NetworkPolicy must allow only TCP 9250, got: $np_ports"; exit 1; }
 
 # --- §6: machine-metrics exclusion (FR-007) ----------------------------------
 if echo "$rendered" | grep -qE 'tailscaled_|tailscale_machine|HEADSCALE_'; then
@@ -192,6 +212,32 @@ test_pod=$(echo "$hardened" | yq e 'select(.kind == "Pod" and .metadata.name == 
 [ -n "$test_pod" ] || { echo "helm test pod missing when tests.enabled=true"; exit 1; }
 echo "$test_pod" | yq e '.spec.automountServiceAccountToken' - | grep -qx 'false' \
   || { echo "helm test pod must set automountServiceAccountToken: false"; exit 1; }
+# The optional test pod carries the restricted profile too: numeric non-root
+# UID/GID at pod and container level, no privilege escalation, no
+# capabilities, read-only rootfs, and RuntimeDefault seccomp.
+echo "$test_pod" | yq e '.spec.securityContext.runAsNonRoot' - | grep -qx 'true' \
+  || { echo "helm test pod securityContext must set runAsNonRoot: true"; exit 1; }
+echo "$test_pod" | yq e '.spec.securityContext.runAsUser' - | grep -qx '65532' \
+  || { echo "helm test pod securityContext must set runAsUser: 65532"; exit 1; }
+echo "$test_pod" | yq e '.spec.securityContext.runAsGroup' - | grep -qx '65532' \
+  || { echo "helm test pod securityContext must set runAsGroup: 65532"; exit 1; }
+echo "$test_pod" | yq e '.spec.securityContext.seccompProfile.type' - | grep -qx 'RuntimeDefault' \
+  || { echo "helm test pod securityContext must set seccompProfile RuntimeDefault"; exit 1; }
+test_sc='.spec.containers[0].securityContext'
+echo "$test_pod" | yq e "${test_sc}.runAsNonRoot" - | grep -qx 'true' \
+  || { echo "helm test container securityContext must set runAsNonRoot: true"; exit 1; }
+echo "$test_pod" | yq e "${test_sc}.runAsUser" - | grep -qx '65532' \
+  || { echo "helm test container securityContext must set runAsUser: 65532"; exit 1; }
+echo "$test_pod" | yq e "${test_sc}.runAsGroup" - | grep -qx '65532' \
+  || { echo "helm test container securityContext must set runAsGroup: 65532"; exit 1; }
+echo "$test_pod" | yq e "${test_sc}.allowPrivilegeEscalation" - | grep -qx 'false' \
+  || { echo "helm test container securityContext must set allowPrivilegeEscalation: false"; exit 1; }
+echo "$test_pod" | yq e "${test_sc}.readOnlyRootFilesystem" - | grep -qx 'true' \
+  || { echo "helm test container securityContext must set readOnlyRootFilesystem: true"; exit 1; }
+echo "$test_pod" | yq e "${test_sc}.seccompProfile.type" - | grep -qx 'RuntimeDefault' \
+  || { echo "helm test container securityContext must set seccompProfile RuntimeDefault"; exit 1; }
+echo "$test_pod" | yq e "${test_sc}.capabilities.drop[] | select(. == \"ALL\")" - | grep -qx 'ALL' \
+  || { echo "helm test container securityContext must drop ALL capabilities"; exit 1; }
 n_ing=$(echo "$rendered" | grep -c '^kind: Ingress$' || true)
 [ "$n_ing" = "0" ] || { echo "ingress must be disabled/unrendered via values, got $n_ing"; exit 1; }
 if echo "$rendered" | grep -q 'test-connection'; then
