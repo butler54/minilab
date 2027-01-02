@@ -1,0 +1,27 @@
+{{- if .Values.global.tailscaleExporter.enabled }}
+{{- /* Feature 019 house patch (NEW, no upstream template): ingress
+     isolation for the exporter's unauthenticated metrics endpoint.
+     Only the monitoring namespace may reach TCP {{ .Values.service.port }}
+     on the exporter pods; the policy's default ingress isolation denies
+     every other source. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "tailscale-exporter.fullname" . }}
+  labels:
+    {{- include "tailscale-exporter.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tailscale-exporter.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: minilab-observability
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.port }}
+{{- end }}
